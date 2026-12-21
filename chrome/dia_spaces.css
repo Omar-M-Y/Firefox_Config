@@ -1,0 +1,225 @@
+/* ==================== Spaces ====================
+   Styles for JS/dia_spaces.uc.js: the coloured dots next to the window buttons (one per
+   space, the one you're in drawn as a longer pill, with its name to the left), the + for a new space, and a short
+   slide of the tabs when you switch. Loaded from userChrome.css.
+
+   --dia-space-dot   size of a dot
+   --dia-space-pill  width of the current space's pill */
+:root
+{
+    --dia-space-dot: 8px;
+    --dia-space-pill: 22px;
+}
+
+/* Firefox's container colours */
+.dia-space,
+.dia-space-colour
+{
+    --space-color: color-mix(in srgb, currentColor 70%, transparent);
+
+    &[data-color="blue"]      { --space-color: #37adff; }
+    &[data-color="turquoise"] { --space-color: #00c79a; }
+    &[data-color="green"]     { --space-color: #51cd00; }
+    &[data-color="yellow"]    { --space-color: #ffcb00; }
+    &[data-color="orange"]    { --space-color: #ff9f00; }
+    &[data-color="red"]       { --space-color: #ff613d; }
+    &[data-color="pink"]      { --space-color: #ff4bda; }
+    &[data-color="purple"]    { --space-color: #af51f5; }
+}
+
+#dia-spaces
+{
+    gap: 4px;
+    margin-inline: 8px 10px;
+    padding-inline: 6px 2px;
+    height: 26px;
+    align-self: center;
+    border-radius: 13px;
+    -moz-window-dragging: no-drag;
+    transition: background-color 150ms ease;
+
+    &:hover
+    {
+        background-color: color-mix(in srgb, currentColor 7%, transparent);
+    }
+}
+
+.dia-spaces-dots
+{
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.dia-space,
+.dia-space-add
+{
+    appearance: none;
+    display: grid;
+    place-items: center;
+    height: 22px;
+    min-width: 16px;
+    margin: 0;
+    padding: 0 4px;
+    border: none;
+    border-radius: 11px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* The dot: a small circle that stretches into a longer pill for the space you're in.
+   Switching, the old pill shrinks back as the new one stretches out. */
+.dia-space-pill
+{
+    width: var(--dia-space-dot);
+    height: var(--dia-space-dot);
+    border-radius: 999px;
+    background-color: var(--space-color);
+    opacity: 0.45;
+    transition: width 340ms cubic-bezier(0.2, 0.9, 0.3, 1),
+                opacity 200ms ease,
+                scale 160ms ease,
+                background-color 250ms ease;
+}
+
+.dia-space:hover:not([active]) .dia-space-pill
+{
+    opacity: 0.85;
+    scale: 1.25;
+}
+
+.dia-space[active] .dia-space-pill
+{
+    width: var(--dia-space-pill);
+    opacity: 1;
+}
+
+/* The space's name, left of the dots. Switching, the old name slides out and the new
+   one slides in (up for a space to the right, down for one to the left) while the box
+   resizes to fit. */
+.dia-spaces-title
+{
+    position: relative;
+    height: 18px;
+    margin-inline-end: 4px;
+    overflow: hidden;
+    transition: width 340ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.dia-spaces-name
+{
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    padding-inline-end: 2px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    opacity: 0.85;
+
+    &[entering="next"]     { animation: dia-space-name-in-next 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+    &[entering="previous"] { animation: dia-space-name-in-previous 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+    &[leaving="next"]      { animation: dia-space-name-out-next 220ms ease-in both; }
+    &[leaving="previous"]  { animation: dia-space-name-out-previous 220ms ease-in both; }
+}
+
+@keyframes dia-space-name-in-next     { from { opacity: 0; translate: 0 10px; } }
+@keyframes dia-space-name-in-previous { from { opacity: 0; translate: 0 -10px; } }
+@keyframes dia-space-name-out-next     { to { opacity: 0; translate: 0 -10px; } }
+@keyframes dia-space-name-out-previous { to { opacity: 0; translate: 0 10px; } }
+
+/* + for a new space */
+.dia-space-add
+{
+    opacity: 0.45;
+    transition: opacity 150ms ease;
+
+    &::before
+    {
+        content: "";
+        width: 11px;
+        height: 11px;
+        background-color: currentColor;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    &:hover
+    {
+        opacity: 1;
+    }
+}
+
+/* Coloured dots in the space menus (Colour, Move to space) */
+menuitem.dia-space-colour
+{
+    &::before
+    {
+        content: "";
+        width: 10px;
+        height: 10px;
+        margin-inline-end: 8px;
+        border-radius: 50%;
+        background-color: var(--space-color);
+        flex: none;
+    }
+}
+
+/* Groups and split pairs whose tabs are all in other spaces */
+tab-group:not(:has(.tabbrowser-tab:not([hidden]))),
+tab-split-view-wrapper:not(:has(.tabbrowser-tab:not([hidden])))
+{
+    display: none !important;
+}
+
+/* Switching: the tabs slide in from the side you moved towards */
+#tabbrowser-tabs[dia-space-slide="next"] .tabbrowser-tab:not([pinned], [hidden])
+{
+    animation: dia-space-in-next 280ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+#tabbrowser-tabs[dia-space-slide="previous"] .tabbrowser-tab:not([pinned], [hidden])
+{
+    animation: dia-space-in-previous 280ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes dia-space-in-next
+{
+    from { opacity: 0; translate: 24px 0; }
+}
+
+@keyframes dia-space-in-previous
+{
+    from { opacity: 0; translate: -24px 0; }
+}
+
+/* No room in the one-row mini window */
+:root[littlefox] #dia-spaces
+{
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    .dia-space-pill,
+    .dia-spaces-title,
+    .dia-spaces-name,
+    #tabbrowser-tabs .tabbrowser-tab
+    {
+        transition: none;
+        animation: none !important;
+    }
+
+    .dia-spaces-name[leaving]
+    {
+        display: none;
+    }
+}
+
+/* No container colour line along the top of tabs: the space dots and the address
+   bar's container label already show which space a tab is in */
+#tabbrowser-tabs .tabbrowser-tab .tab-context-line
+{
+    display: none !important;
+}

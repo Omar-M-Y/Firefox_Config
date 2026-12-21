@@ -1,0 +1,153 @@
+/* ==================== Dia frame ====================
+   Loaded from userChrome.css.
+
+   The window is a shaded frame, and the toolbar + web page sit inside it as a
+   rounded card. The frame colour is the theme's own frame
+   colour (set by Adaptive Tab Bar Colour) darkened by --dia-tabstrip-shade, so the
+   selected tab, which is the toolbar colour, still stands out. */
+:root
+{
+    /* How much darker the frame is than the toolbar. 0 turns the shading off. */
+    --dia-tabstrip-shade: 0.18;
+    /* Border width round the page (0px turns the frame off). */
+    --dia-frame-gap: 5px;
+    /* Roundness of the card's corners. */
+    --dia-frame-radius: 14px;
+
+    --dia-frame-color: color-mix(in srgb,
+                                 var(--lwt-accent-color, var(--toolbox-background-color, rgb(28 27 34))),
+                                 black calc(var(--dia-tabstrip-shade) * 100%));
+
+    /* Colour fade: softens the jump from Firefox's start-up colours to the ones Adaptive
+       Tab Bar Colour applies, and between sites. 0s turns it off. */
+    --dia-colour-fade: 200ms;
+}
+
+#navigator-toolbox,
+#nav-bar,
+#PersonalToolbar,
+#urlbar-background,
+#main-window #browser,
+.tabbrowser-tab[visuallyselected] .tab-background,
+.tabbrowser-tab .tab-content
+{
+    transition: background-color var(--dia-colour-fade) ease,
+                color var(--dia-colour-fade) ease !important;
+}
+
+/* Frame colour behind the tabs/toolbar and around the card */
+#navigator-toolbox,
+#main-window #browser
+{
+    background-color: var(--dia-frame-color) !important;
+}
+
+#navigator-toolbox
+{
+    border-bottom: none !important; /* the full-width line under the toolbar */
+}
+
+/* Themes with a picture (including animated ones): Firefox paints the picture on the
+   window background, behind the tab bar, so the solid frame colour above would cover
+   it. Instead the frame is see-through, with a light shade so the tab bar still sits
+   a little darker than the toolbar.
+   --dia-theme-image-shade: how dark that shade is (0 for none). */
+:root
+{
+    --dia-theme-image-shade: 0.12;
+}
+
+#main-window[lwtheme-image]:not([theme-image-in-toolbox])
+{
+    & #navigator-toolbox
+    {
+        background-color: rgb(0 0 0 / var(--dia-theme-image-shade)) !important;
+    }
+
+    & #browser
+    {
+        background-color: transparent !important;
+    }
+}
+
+/* The page is clipped to the card's rounded corners (each layout sets which corners) */
+#tabbrowser-tabbox
+{
+    overflow: clip !important;
+}
+
+/* ==================== Address bar blends into the toolbar ====================
+   Like Dia: no box, border or shadow round the address bar - just the text on the
+   toolbar - until you hover (faint tint) or click into it (normal look, so the
+   suggestions list stays readable). The command bar keeps its own look.
+   --dia-urlbar-hover: strength of the hover tint (0% for none). */
+:root
+{
+    --dia-urlbar-hover: 7%;
+}
+
+#urlbar:not([focused], [open], [popover-open], [breakout-extend], [commandbar])
+{
+    .urlbar-background
+    {
+        background-color: transparent !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        outline: none !important;
+        transition: background-color 120ms ease !important;
+    }
+
+    &:hover .urlbar-background
+    {
+        background-color: color-mix(in srgb, currentColor var(--dia-urlbar-hover), transparent) !important;
+    }
+
+    /* The small chips at the left (site/"Firefox" badge, search engine picker) */
+    :is(#identity-icon-box, #identity-permission-box, #tracking-protection-icon-container,
+        #searchmode-switcher, #urlbar-searchmode-switcher):not(:hover)
+    {
+        background-color: transparent !important;
+    }
+}
+
+/* ==================== Card layout ====================
+   The toolbar + web page form one rounded card, inset from the window edges. */
+
+/* Top of the card: toolbar and bookmarks bar inset from the window edges */
+#nav-bar,
+#PersonalToolbar
+{
+    margin-inline: var(--dia-frame-gap) !important;
+}
+
+#nav-bar
+{
+    border-radius: var(--dia-frame-radius) var(--dia-frame-radius) 0 0 !important;
+}
+
+/* Bottom of the card: the web page, inset with rounded bottom corners.
+   (#main-window: only browser windows. The picture-in-picture player also has an
+   element called "browser" - without this, it got the frame as a dark band.) */
+#main-window #browser
+{
+    padding: 0 var(--dia-frame-gap) var(--dia-frame-gap) !important;
+}
+
+#tabbrowser-tabbox
+{
+    border-radius: 0 0 var(--dia-frame-radius) var(--dia-frame-radius) !important;
+}
+
+/* While the suggestions list is open, Firefox grows the address bar's box outwards by
+   several px on every side. Upwards that pushed it out of the toolbar card and over
+   the tab strip, so here it only grows by --dia-urlbar-open-rise (the sides and the
+   list below are unchanged). The command bar keeps Firefox's own look. */
+:root
+{
+    --dia-urlbar-open-rise: 2px;
+}
+
+#urlbar[popover-open]:not([commandbar]) > .urlbar-background
+{
+    inset-block-start: calc(-1 * var(--dia-urlbar-open-rise)) !important;
+}

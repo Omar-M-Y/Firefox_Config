@@ -1,0 +1,85 @@
+/* ==================== Loading screen ====================
+   When a Firefox window opens it's covered by a dark screen with the Firefox logo in
+   the middle and a spinning circle near the bottom. Behind it, Firefox draws its
+   built-in theme and then this theme's styles and colours, so the switch happens out
+   of sight. JS/dia_startup.uc.js lifts the screen once the window has finished
+   starting up and Adaptive Tab Bar Colour has painted its colours; if that script
+   ever doesn't run, it lifts by itself after
+   --dia-startup-max. Clicks pass straight through it, so it never blocks the window.
+   Loaded from userChrome.css.
+
+   (The other half of the start-up flash is Firefox's own "skeleton" window, drawn in
+   the default theme before Firefox has loaded; user.js turns that off with
+   browser.startup.preXulSkeletonUI.)
+
+   --dia-startup-color  colour of the screen
+   --dia-startup-logo   size of the logo
+   --dia-startup-hold   how long it stays after the window is ready (raise if you still
+                        see the colours change)
+   --dia-startup-fade   length of the fade
+   --dia-startup-max    the latest it lifts, whatever happens */
+:root
+{
+    --dia-startup-color: rgb(28 27 34);
+    --dia-startup-logo: 88px;
+    --dia-startup-hold: 150ms;
+    --dia-startup-fade: 400ms;
+    --dia-startup-max: 4s;
+}
+
+/* Only the main browser windows - not dialogs, the Library or other Firefox windows */
+#main-window::after
+{
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    pointer-events: none;
+    background:
+        /* spinning circle, bottom centre */
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='white' stroke-opacity='0.14' stroke-width='3'/%3E%3Cpath d='M16 3a13 13 0 0 1 13 13' fill='none' stroke='white' stroke-opacity='0.75' stroke-width='3' stroke-linecap='round'%3E%3CanimateTransform attributeName='transform' type='rotate' from='0 16 16' to='360 16 16' dur='0.8s' repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E")
+            center bottom 64px / 26px 26px no-repeat,
+        /* Firefox logo, middle */
+        url("chrome://branding/content/about-logo.svg")
+            center / var(--dia-startup-logo) var(--dia-startup-logo) no-repeat,
+        var(--dia-startup-color);
+    /* lifts by itself after --dia-startup-max if the script never says it's ready */
+    animation: dia-startup-reveal var(--dia-startup-fade) ease-out var(--dia-startup-max) both;
+}
+
+/* Window ready (set by JS/dia_startup.uc.js) */
+#main-window[dia-ready]::after
+{
+    animation: dia-startup-ready var(--dia-startup-fade) ease-out var(--dia-startup-hold) both;
+}
+
+@keyframes dia-startup-reveal
+{
+    from { opacity: 1; }
+    to   { opacity: 0; visibility: hidden; }
+}
+
+/* the same, with the logo growing slightly as it fades */
+@keyframes dia-startup-ready
+{
+    from
+    {
+        opacity: 1;
+    }
+    to
+    {
+        opacity: 0;
+        visibility: hidden;
+        background-size: 26px 26px, calc(var(--dia-startup-logo) * 1.15) calc(var(--dia-startup-logo) * 1.15), auto;
+    }
+}
+
+/* Windows' "Animation effects" turned off: no spin, no growing, just a quick fade */
+@media (prefers-reduced-motion: reduce)
+{
+    #main-window[dia-ready]::after
+    {
+        animation-name: dia-startup-reveal;
+        animation-duration: 150ms;
+    }
+}

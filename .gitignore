@@ -1,0 +1,13 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bak
+# Belongs to each Firefox install; must never be copied between them
+channel-prefs.js
+# Private profile data that must never end up here
+dia-archive.json
+prefs.js
+*.sqlite
+*.jsonlz4
+logins.json
+key4.db

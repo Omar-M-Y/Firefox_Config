@@ -1,0 +1,122 @@
+/* ==================== Tab hover previews ====================
+   Restyles Firefox's own preview that appears when you rest the mouse on a tab, as a
+   Dia-style card: the page's picture on top with rounded corners, then the title
+   and the site, on frosted glass in the frame colour. It eases in instead of
+   popping up. Firefox's extra lines (process id, "active" state) are hidden.
+
+   Turned on in user.js (browser.tabs.hoverPreview.enabled and .showThumbnails).
+
+   --dia-preview-width    width of the card
+   --dia-preview-radius   corner rounding of the card (the picture is a little less) */
+#tab-preview-panel
+{
+    --dia-preview-width: 260px;
+    --dia-preview-radius: 14px;
+
+    /* The panel itself: glass in the frame colour, no arrow, soft shadow */
+    --panel-width: var(--dia-preview-width) !important;
+    --panel-padding: 6px !important;
+    --panel-border-radius: var(--dia-preview-radius) !important;
+    --panel-background: color-mix(in srgb,
+        color-mix(in srgb, var(--dia-frame-color, rgb(28 27 34)), black 22%) 92%, transparent) !important;
+    --panel-border-color: color-mix(in srgb, currentColor 12%, transparent) !important;
+    --panel-color: var(--toolbar-color, var(--arrowpanel-color)) !important;
+    --panel-shadow: 0 10px 30px rgb(0 0 0 / 0.35) !important;
+    --panel-shadow-margin: 12px !important;
+
+    /* Ease in */
+    &[panelopen] .tab-preview-content-main
+    {
+        animation: dia-preview-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+    }
+
+    /* Picture first, then the text */
+    .tab-preview-thumbnail-container
+    {
+        order: 0 !important;
+    }
+
+    .tab-preview-text-container
+    {
+        order: 1 !important;
+    }
+}
+
+#tab-preview-panel .tab-preview-content-main
+{
+    gap: 8px !important;
+    padding: 0 !important;
+}
+
+/* The page's picture: full width, rounded, no border */
+#tab-preview-panel .tab-preview-thumbnail-container
+{
+    width: 100% !important;
+    margin: 0 !important;
+    border-radius: calc(var(--dia-preview-radius) - 5px) !important;
+    overflow: clip !important;
+    background-color: color-mix(in srgb, currentColor 6%, transparent) !important;
+
+    > canvas
+    {
+        border: none !important;
+        border-radius: 0 !important;
+        animation: dia-preview-picture-in 220ms ease !important;
+    }
+}
+
+/* Title and site */
+#tab-preview-panel .tab-preview-text-container
+{
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    margin: 0 4px 2px !important;
+}
+
+#tab-preview-panel .tab-preview-title
+{
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+}
+
+#tab-preview-panel .tab-preview-uri
+{
+    font-size: 11px !important;
+    opacity: 0.6 !important;
+    color: inherit !important;
+}
+
+/* Process id and "active" lines: developer details, not needed */
+#tab-preview-panel .tab-preview-pid-activeness
+{
+    display: none !important;
+}
+
+@keyframes dia-preview-in
+{
+    from
+    {
+        opacity: 0;
+        translate: 0 -4px;
+        scale: 0.98;
+    }
+}
+
+@keyframes dia-preview-picture-in
+{
+    from
+    {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    #tab-preview-panel .tab-preview-content-main,
+    #tab-preview-panel .tab-preview-thumbnail-container > canvas
+    {
+        animation: none !important;
+    }
+}

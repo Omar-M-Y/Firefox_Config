@@ -1,0 +1,281 @@
+/* ==================== Split view, Dia style ====================
+   While a split is open, the main toolbar row is tucked away and each side is its own
+   card with a toolbar on top: back, forward, reload, the address, and swap / open as
+   its own tab / close (JS/split_titlebars.uc.js). The side you're on has a faint
+   outline and brighter toolbar. Loaded from userChrome.css.
+
+   --dia-pane-bar-height   height of each side's toolbar */
+:root
+{
+    --dia-pane-bar-height: 38px;
+}
+
+/* ---------- The main toolbar row, tucked away while split ----------
+   Hidden without removing it, so the command bar (which floats on its own) still
+   opens from it. */
+:root[dia-split] #nav-bar
+{
+    min-height: 0 !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    padding-block: 0 !important;
+    margin-block: 0 !important;
+    border: none !important;
+    overflow: visible !important;
+    visibility: hidden !important;
+
+    #urlbar[commandbar]
+    {
+        visibility: visible !important;
+    }
+}
+
+/* ---------- Each side: a card with its toolbar on top ---------- */
+#tabbrowser-tabpanels[splitview] > .split-view-panel.split-view-panel-active
+{
+    position: relative;
+    border-radius: var(--border-radius-medium) !important;
+    overflow: clip !important;
+    /* the colour of its own page (JS/split_titlebars.uc.js), until that's known the
+       toolbar colour */
+    background-color: var(--dia-pane-bg, var(--toolbar-background-color, var(--toolbar-bgcolor))) !important;
+    transition: background-color 300ms ease !important;
+
+    > .browserContainer
+    {
+        margin-top: var(--dia-pane-bar-height) !important;
+        border-radius: 0 0 var(--border-radius-medium) var(--border-radius-medium) !important;
+        border-color: transparent !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    /* Firefox's address strip at the bottom of the other side: the toolbar shows it */
+    address-footer
+    {
+        display: none !important;
+    }
+}
+
+/* The side you're on: a faint outline in the toolbar's text colour, instead of
+   Firefox's bright accent ring */
+#tabbrowser-tabpanels[splitview] > .split-view-panel.deck-selected::after
+{
+    outline: 1.5px solid color-mix(in srgb, var(--toolbar-color, currentColor) 22%, transparent) !important;
+    border-radius: var(--border-radius-medium) !important;
+}
+
+/* ---------- The toolbar ---------- */
+.dia-pane-bar
+{
+    display: none;
+
+    #tabbrowser-tabpanels[splitview] > .split-view-panel.split-view-panel-active > &
+    {
+        display: flex;
+    }
+
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: var(--dia-pane-bar-height);
+    align-items: center;
+    gap: 6px;
+    padding-inline: 6px;
+    color: var(--dia-pane-fg, var(--toolbar-color, currentColor));
+    font: menu;
+    font-size: 13px;
+    cursor: default;
+
+    /* the other side: quieter */
+    &:not([selected]) > :is(.dia-pane-nav, .dia-pane-address, .dia-pane-close)
+    {
+        opacity: 0.6;
+        transition: opacity 150ms ease;
+    }
+
+    &:not([selected]):hover > :not(.dia-pane-actions)
+    {
+        opacity: 1;
+    }
+}
+
+.dia-pane-nav
+{
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.dia-pane-address
+{
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    padding-inline: 8px;
+    border-radius: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: background-color 120ms ease;
+
+    &:hover
+    {
+        background-color: color-mix(in srgb, currentColor 8%, transparent);
+    }
+}
+
+.dia-pane-host
+{
+    flex-shrink: 0;
+
+    /* "site / title" */
+    &:not(:empty)::after
+    {
+        content: "/";
+        margin-inline: 6px;
+        opacity: 0.4;
+    }
+}
+
+.dia-pane-title
+{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0.55;
+
+    .dia-pane-host:empty + &
+    {
+        opacity: 1;
+    }
+}
+
+.dia-pane-actions
+{
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity 150ms ease;
+
+    .dia-pane-bar:hover > &
+    {
+        opacity: 1 !important;
+    }
+}
+
+.dia-pane-button
+{
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 8px;
+    color: inherit;
+    background: center / 16px no-repeat var(--dia-pane-icon);
+    -moz-context-properties: fill, stroke;
+    fill: currentColor;
+    stroke: currentColor;
+    opacity: 0.85;
+    transition: background-color 120ms ease, opacity 120ms ease, scale 120ms ease;
+
+    &:hover:not(:disabled)
+    {
+        opacity: 1;
+        background-color: color-mix(in srgb, currentColor 12%, transparent);
+    }
+
+    &:active:not(:disabled)
+    {
+        scale: 0.92;
+    }
+
+    &:disabled
+    {
+        opacity: 0.3;
+    }
+
+    &.dia-pane-back    { --dia-pane-icon: url("dia_icons/arrow-left.svg"); }
+    &.dia-pane-forward { --dia-pane-icon: url("dia_icons/arrow-right.svg"); }
+    &.dia-pane-reload  { --dia-pane-icon: url("dia_icons/rotate-cw.svg"); }
+    &.dia-pane-swap    { --dia-pane-icon: url("chrome://global/skin/icons/swap-horizontal-20.svg"); background-size: 14px; }
+    &.dia-pane-unsplit { --dia-pane-icon: url("dia_icons/square-arrow-out-up-right.svg"); background-size: 14px; }
+    &.dia-pane-close   { --dia-pane-icon: url("dia_icons/x.svg"); }
+
+    /* loading: reload becomes stop */
+    .dia-pane-bar[busy] &.dia-pane-reload
+    {
+        --dia-pane-icon: url("dia_icons/x.svg");
+    }
+
+    &.dia-pane-close:hover
+    {
+        background-color: #ff5f57;
+        fill: white;
+        stroke: white;
+    }
+}
+
+/* ---------- The split's tabs while you're in it ----------
+   With no toolbar row under them, the pair floats: one rounded pill cut in two
+   (instead of the attached shape in dia_tabs.css). */
+:root[dia-split] #tabbrowser-tabs tab-split-view-wrapper[hasactivetab] > .tabbrowser-tab.tabbrowser-tab
+{
+    /* Firefox pads split tabs by 8px top and bottom, which squashes the pill; fill
+       the normal tab height instead */
+    align-self: stretch !important;
+    padding-block: 0 !important;
+    margin-block: 0 !important;
+
+    .tab-background
+    {
+        clip-path: none !important;
+        margin-inline: 0 !important;
+        /* inside the normal tab height, so the tab row doesn't grow */
+        margin-block: 2px !important;
+        min-height: 0 !important;
+        /* a faint edge, as soft as the other tabs', so the pill still reads on a light
+           tab bar */
+        outline: none !important;
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent) !important;
+    }
+
+    &:nth-child(1 of .tabbrowser-tab) .tab-background
+    {
+        border-radius: 8px 0 0 8px !important;
+    }
+
+    &:nth-child(2 of .tabbrowser-tab) .tab-background
+    {
+        border-radius: 0 8px 8px 0 !important;
+        /* one line where the halves meet, not two */
+        box-shadow: inset -1px 0 0 0 color-mix(in srgb, currentColor 8%, transparent),
+                    inset 0 1px 0 0 color-mix(in srgb, currentColor 8%, transparent),
+                    inset 0 -1px 0 0 color-mix(in srgb, currentColor 8%, transparent) !important;
+    }
+}
+
+/* The split tabs in the tab bar: no close buttons, the toolbars have them */
+tab-split-view-wrapper .tabbrowser-tab .tab-close-button
+{
+    display: none !important;
+}
+
+/* While a split is being dragged, Firefox lifts it out of the row; keep it the
+   height of a normal tab, sitting where the tabs sit, instead of shrinking and
+   jumping to the top */
+#tabbrowser-tabs tab-split-view-wrapper[dragtarget]
+{
+    height: var(--tab-min-height, 32px) !important;
+
+    > .tabbrowser-tab
+    {
+        align-self: stretch !important;
+        height: 100% !important;
+        padding-block: 0 !important;
+        margin-block: 0 !important;
+    }
+}

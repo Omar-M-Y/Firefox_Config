@@ -1,0 +1,39 @@
+/* ==================== Dia-style Firefox ====================
+   Standalone theme (no WaveFox). Each part is in its own file:
+
+     dia_tabs.css        tabs: attached shape, width, counter, pinned pill
+     dia_frame.css       shaded frame, rounded card, colour fade, blended address bar
+     dia_icons.css       Lucide toolbar icons (files in dia_icons/)
+     dia_commandbar.css  floating command bar (with JS/command_bar.uc.js)
+     dia_startup.css     dark fade-in when a window opens (hides the theme flash)
+     dia_littlefox.css   mini windows (with JS/little_firefox.uc.js)
+     dia_glance.css      Alt+click link preview (with JS/glance.uc.js)
+     dia_media.css       media player right of the address bar (with JS/media_player.uc.js)
+     dia_tabpreview.css  the card shown when you rest the mouse on a tab
+     dia_archive.css     the Archive panel (with JS/auto_archive.uc.js)
+     dia_spaces.css      the Spaces dots next to the window buttons (with JS/dia_spaces.uc.js)
+     dia_drawer.css      the extensions drawer (puzzle button; with JS/dia_drawer.uc.js)
+     dia_loading.css     the loading line on top of the page (with JS/loading_bar.uc.js)
+     dia_groups.css      tab groups as Dia-style tinted chips and tabs (with JS/dia_tab_groups.uc.js)
+     dia_split.css       Dia-style split view, a toolbar per side (with JS/split_titlebars.uc.js)
+     natsumi/pip.css     picture-in-picture player, from Natsumi (see the file)
+
+   Settings worth changing are CSS variables near the top of each file.
+   Needs toolkit.legacyUserProfileCustomizations.stylesheets = true (set by user.js). */
+
+@import "dia_tabs.css";
+@import "dia_frame.css";
+@import "dia_icons.css";
+@import "dia_commandbar.css";
+@import "dia_startup.css";
+@import "dia_littlefox.css";
+@import "dia_glance.css";
+@import "dia_media.css";
+@import "dia_tabpreview.css";
+@import "dia_archive.css";
+@import "dia_spaces.css";
+@import "dia_drawer.css";
+@import "dia_loading.css";
+@import "dia_groups.css";
+@import "dia_split.css";
+@import "natsumi/pip.css";

@@ -1,0 +1,140 @@
+/* ==================== Little Firefox (mini windows) ====================
+   Styles the small windows opened by JS/little_firefox.uc.js (Ctrl+Alt+N, or links
+   from other apps). Only windows marked [littlefox] are affected. Loaded from
+   userChrome.css. */
+
+:root
+{
+    /* Space between the window buttons (minimise / maximise / close) and the
+       toolbar buttons next to them. Try 8-24px. */
+    --littlefox-buttons-gap: 12px;
+    /* Widest the address bar gets in a mini window; the empty toolbar either side of
+       it moves the window. Smaller = more room to drag. */
+    --littlefox-urlbar-width: 380px;
+}
+
+/* One row while there's only one tab: the tab row is hidden and the window buttons
+   (minimise / maximise / close, or the Mac's coloured buttons) sit at the end of the
+   toolbar instead. If a second tab opens in the mini window, the tab row comes back
+   with the window buttons on it, as in a normal window. */
+:root[littlefox] #navigator-toolbox:not(:has(.tabbrowser-tab:not([hidden]) ~ .tabbrowser-tab:not([hidden])))
+{
+    #TabsToolbar
+    {
+        visibility: collapse !important;
+    }
+
+    /* Firefox's own copy of the window buttons in the toolbar (normally only used
+       when the tab row is hidden). Not its blank spacers: the one at the left left a
+       big gap before the back button. */
+    #nav-bar > .titlebar-buttonbox-container
+    {
+        display: flex !important;
+        /* Gap between the window buttons and the toolbar buttons
+           (--littlefox-buttons-gap at the top of this file) */
+        margin-inline-start: var(--littlefox-buttons-gap) !important;
+    }
+
+    /* The frame shows above the toolbar, as it does at the sides */
+    #nav-bar
+    {
+        margin-top: var(--dia-frame-gap) !important;
+        /* empty parts of the toolbar move the window, like the title bar did */
+        -moz-window-dragging: drag;
+    }
+
+    #nav-bar :is(#urlbar-container, toolbarbutton, toolbaritem, .titlebar-buttonbox-container)
+    {
+        -moz-window-dragging: no-drag;
+    }
+
+    /* Room to grab and move the window: the address bar has a set width
+       (--littlefox-urlbar-width at the top of this file), and the empty toolbar
+       either side of it moves the window */
+    #nav-bar #urlbar-container
+    {
+        flex: 0 1 var(--littlefox-urlbar-width) !important;
+        width: var(--littlefox-urlbar-width) !important;
+        min-width: 200px !important;
+    }
+
+    /* Fewer buttons in a quick-look window, leaving more room to drag: no sidebar,
+       VPN or account buttons */
+    #nav-bar :is(#sidebar-button, #ipprotection-button, #fxa-toolbar-menu-button)
+    {
+        display: none !important;
+    }
+}
+
+/* No bookmarks bar */
+:root[littlefox] #PersonalToolbar
+{
+    display: none !important;
+}
+
+/* No start-up fade: a quick-look window should appear at once */
+:root[littlefox]::after
+{
+    display: none !important;
+}
+
+/* The "Open in Firefox" button: a labelled pill, like Little Arc's */
+#littlefox-move-button
+{
+    list-style-image: url("dia_icons/square-arrow-out-up-right.svg") !important;
+    flex-direction: row-reverse !important;
+    align-items: center !important;
+    align-self: center !important;
+    gap: 6px !important;
+    height: 28px !important;
+    padding: 0 10px 0 12px !important;
+    margin-inline: 6px !important;
+    border-radius: 14px !important;
+    background-color: color-mix(in srgb, currentColor 10%, transparent) !important;
+    transition: background-color 120ms ease !important;
+
+    &:hover
+    {
+        background-color: color-mix(in srgb, currentColor 17%, transparent) !important;
+    }
+
+    &:hover:active
+    {
+        background-color: color-mix(in srgb, currentColor 25%, transparent) !important;
+    }
+
+    > .toolbarbutton-icon
+    {
+        width: 14px !important;
+        height: 14px !important;
+        padding: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        outline: none !important;
+    }
+
+    > .toolbarbutton-text
+    {
+        display: flex !important;
+        align-items: center !important;
+        background: none !important;
+        box-shadow: none !important;
+        outline: none !important;
+        padding: 0 !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        line-height: normal !important;
+        height: auto !important;
+        margin: 0 !important;
+    }
+}
+
+/* On a Mac the window buttons are at the left end, so the gap goes on their right */
+@media (-moz-platform: macos)
+{
+    :root[littlefox] #nav-bar > .titlebar-buttonbox-container
+    {
+        margin-inline-start: 0px !important;
+        margin-inline-end: var(--littlefox-buttons-gap) !important;
+    }
+}

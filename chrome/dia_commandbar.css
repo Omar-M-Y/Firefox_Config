@@ -1,0 +1,166 @@
+/* ==================== Command bar ====================
+   Used by JS/command_bar.uc.js: the + button and Ctrl+T float the address bar in the
+   middle of the window over a dimmed page. Loaded from userChrome.css.
+   --commandbar-width / --commandbar-top / --commandbar-anim-time to adjust. */
+:root
+{
+    --commandbar-width: min(720px, 80vw);
+    --commandbar-top: 18vh;
+    --commandbar-anim-time: 180ms;
+}
+
+@keyframes commandbar-in
+{
+    from
+    {
+        opacity: 0;
+        transform: translateY(8px);
+        scale: 0.97;
+    }
+    to
+    {
+        opacity: 1;
+        transform: none;
+        scale: 1;
+    }
+}
+
+/* Firefox 162 layers the toolbar (z-index 0) below the page area (2). The floating bar
+   lives in the toolbar, so without this its typing row is drawn under the page and only
+   the suggestions list (a separate popover) shows. Lifted only while the bar exists,
+   including its closing animation. */
+:root:has(#urlbar[commandbar]) #navigator-toolbox
+{
+    z-index: 10 !important;
+}
+
+/* While the bar floats it leaves the toolbar, and the toolbar would shrink to the
+   height of its buttons (a few px shorter). Keep the address bar's slot at its usual
+   height so the toolbar - and the page below it - don't move. */
+#urlbar-container:has(> #urlbar[commandbar])
+{
+    box-sizing: content-box !important;
+    min-height: var(--urlbar-height) !important;
+}
+
+#urlbar[commandbar]
+{
+    position: fixed !important;
+    /* Centred by working out the left edge directly: Firefox 162 ignored the older
+       "left: 50% + translate(-50%)" method, which left the bar off to the right. */
+    inset: var(--commandbar-top) auto auto calc(50vw - var(--commandbar-width) / 2) !important;
+    translate: none !important;
+    margin: 0 !important;
+    width: var(--commandbar-width) !important;
+    --urlbar-width: var(--commandbar-width) !important;
+    z-index: 1000 !important;
+    /* Opening animation: fades in while rising slightly and growing from 97% size.
+       --commandbar-anim-time to adjust; 0ms turns it off. */
+    animation: commandbar-in var(--commandbar-anim-time) cubic-bezier(0.2, 0.9, 0.3, 1) both !important;
+
+    /* (Firefox 162 draws the bar and its suggestions as one rounded, shadowed surface
+       itself, so the old corner/shadow override is gone - it made a notch at the join.) */
+
+    /* Closing animation: the reverse, a little quicker-feeling, and ignores clicks
+       while it plays. The script waits --commandbar-anim-time before removing the bar. */
+    &[commandbar-closing]
+    {
+        animation: commandbar-out var(--commandbar-anim-time) cubic-bezier(0.4, 0, 1, 1) both !important;
+        pointer-events: none !important;
+    }
+}
+
+@keyframes commandbar-out
+{
+    from
+    {
+        opacity: 1;
+        transform: none;
+        scale: 1;
+    }
+    to
+    {
+        opacity: 0;
+        transform: translateY(8px);
+        scale: 0.97;
+    }
+}
+
+/* Dim the page behind the bar */
+:root[commandbar-open] #tabbrowser-tabbox
+{
+    opacity: 0.55 !important;
+    transition: opacity 180ms ease !important;
+}
+
+#tabbrowser-tabbox
+{
+    transition: opacity 180ms ease !important;
+}
+
+/* ---------- Glass look ----------
+   The bar and its suggestions list are see-through, with the page behind blurred and
+   brightened a little, plus a thin light edge - a "liquid glass" feel. Firefox paints
+   the bar and the list as two halves, so both get the same treatment.
+   --commandbar-glass-opacity  how solid the bar is (100% = no glass, try 55-80%)
+   --commandbar-glass-blur     how blurred the page behind it is (0px = clear glass) */
+:root
+{
+    --commandbar-glass-opacity: 70%;
+    --commandbar-glass-blur: 24px;
+    --commandbar-glass-edge: color-mix(in srgb, white 14%, transparent);
+}
+
+#urlbar[commandbar] > .urlbar-background,
+#urlbar[commandbar] > .urlbarView > .urlbarView-background
+{
+    background-color: color-mix(in srgb, var(--urlbar-background-color-focus) var(--commandbar-glass-opacity), transparent) !important;
+    backdrop-filter: blur(var(--commandbar-glass-blur)) saturate(160%) brightness(1.05) !important;
+    border-color: var(--commandbar-glass-edge) !important;
+}
+
+/* ---------- Scope chips (JS/command_bar_scopes.uc.js) ----------
+   "Tabs  Bookmarks  History  Actions" at the right of the empty command bar; a click
+   searches only that. Hidden in the normal address bar, once you type, and while a
+   scope is already chosen. */
+#dia-cb-scopes
+{
+    display: none;
+    gap: 4px;
+    margin-inline: 6px 2px;
+    flex-shrink: 0;
+}
+
+#urlbar[commandbar][dia-empty]:not([searchmode]) #dia-cb-scopes
+{
+    display: flex;
+    animation: dia-cb-scopes-in 200ms ease both;
+}
+
+.dia-cb-scope
+{
+    margin: 0 !important;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    opacity: 0.75;
+    background-color: color-mix(in srgb, currentColor 9%, transparent);
+    cursor: pointer;
+    transition: background-color 120ms ease, opacity 120ms ease;
+
+    &:hover
+    {
+        opacity: 1;
+        background-color: color-mix(in srgb, currentColor 17%, transparent);
+    }
+
+    &:hover:active
+    {
+        background-color: color-mix(in srgb, currentColor 25%, transparent);
+    }
+}
+
+@keyframes dia-cb-scopes-in
+{
+    from { opacity: 0; }
+}

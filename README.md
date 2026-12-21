@@ -1,0 +1,82 @@
+# Firefox, Dia style
+
+My Firefox setup: a Dia/Arc-style theme plus scripts that add features Firefox doesn't have.
+Built on Firefox 162 (release).
+
+## Install
+
+Close Firefox first. The scripts back up your current `chrome` folder and `user.js` in the
+profile folder before replacing them.
+
+**Windows** (in a terminal opened with "Run as administrator"):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+**Mac:**
+
+```bash
+bash install.sh
+```
+
+Then open Firefox, go to `about:support` and press **Clear startup cache...** once.
+
+For the toolbar and tab bar to follow each site's colour, also install the **Adaptive Tab Bar
+Colour** extension. Extensions, bookmarks, logins and Spaces are not part of this folder.
+
+If a Firefox update ever stops the scripts working, run the install script again: updates can
+remove the two loader files from Firefox's program folder.
+
+## Saving changes
+
+On the Windows PC, after changing anything in the Firefox profile:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File save.ps1
+git add -A
+git commit -m "What changed"
+git push
+```
+
+On the other computer: `git pull`, then run its install script again.
+
+## What's in it
+
+On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
+
+| Feature | How to use it |
+|---|---|
+| Command bar | `Ctrl+T` or +; `Ctrl+L` edits the current address. `@t` `@b` `@h` `@a` and a space search only tabs, bookmarks, history or actions |
+| Spaces | Dots by the window buttons; `Ctrl+Alt+1`-`9`. + adds one, right-click a dot to edit it |
+| Split view | `Ctrl+Shift+=` split, `Ctrl+Shift+-` unsplit, `Ctrl+Shift+\` swap, `Ctrl+Alt+Left/Right` change side. Each side has its own toolbar in its page's colour |
+| Glance | `Alt`+click a link to preview it (`Option` on a Mac) |
+| Little Firefox | `Ctrl+Alt+N` (`Cmd+Option+N`); links from other apps open in it. `Ctrl+O` moves the page to the main window |
+| Tab groups | Click the chip to fold; new tabs join the group you're in |
+| Tidy tabs | `Ctrl+Alt+G` sorts loose tabs into groups with Firefox's on-device AI; again within a minute undoes it |
+| Archive | Tabs unused for 12 hours are archived; `Ctrl+Alt+A` opens the list |
+| Tab sleep | Tabs unused for 30 minutes are unloaded and fade; click to wake |
+| Copy link | `Ctrl+Shift+C` (`Cmd+Shift+C`), without tracking junk |
+| Media player | Right of the address bar while something plays; hover for the big one |
+| AI download names | Messy file names are tidied by a local model |
+| Address bar scrolling | Scroll over the address bar to change tab |
+| Also | Extensions drawer, tab previews, loading line, loading screen, picture-in-picture and PDF viewer styles |
+
+Settings (hours, minutes, on/off) are in `chrome/user.js`, each with a comment.
+
+## Layout
+
+- `chrome/userChrome.css` loads the `dia_*.css` files, one per feature
+- `chrome/userContent.css` styles pages: PDF viewer and code fonts
+- `chrome/JS/` the scripts; each one explains itself at the top
+- `chrome/utils/` and `firefox-program/` the script loader
+- `chrome/user.js` settings; the install scripts copy it to the profile folder
+
+Never copy `channel-prefs.js` from one Firefox to another: it belongs to each install.
+
+## Credits
+
+[fx-autoconfig](https://github.com/MrOtherGuy/fx-autoconfig) (script loader),
+[Natsumi](https://github.com/greeeen-dev/natsumi-browser) (picture-in-picture and PDF styles),
+[WaveFox](https://github.com/QNetITQ/WaveFox) (origin of the tab shape and counter),
+[Lucide](https://lucide.dev) (icons).

@@ -1,0 +1,134 @@
+/* ==================== Tab groups, Dia style ====================
+   Each group starts with a tinted chip with its name, then its tabs, which look like
+   normal tabs with a tinted title and a short mark underneath in the group's colour.
+   Clicking the chip folds the group up to the tab you're on. With
+   JS/dia_tab_groups.uc.js. Loaded from userChrome.css.
+
+   --dia-group-chip-width   the longest a chip gets before its name is cut off
+   --dia-group-tint         how strongly the chip is tinted */
+:root
+{
+    --dia-group-chip-width: 150px;
+    --dia-group-tint: 22%;
+}
+
+tab-group
+{
+    /* No "+3" counter */
+    > .tab-group-overflow-count-container
+    {
+        display: none !important;
+    }
+
+    > .tab-group-label-container
+    {
+        margin-inline: 3px !important;
+        padding-inline: 0 !important;
+
+        .tab-group-label
+        {
+            --dia-chip-color: color-mix(in srgb, var(--tab-group-color) 72%, currentColor);
+            width: auto !important;
+            height: auto !important;
+            min-width: 0 !important;
+            max-width: var(--dia-group-chip-width) !important;
+            min-height: calc(var(--tab-min-height) - 8px) !important;
+            line-height: calc(var(--tab-min-height) - 8px) !important;
+            margin: auto 0 !important;
+            padding-inline: 10px !important;
+            border-radius: 8px !important;
+            outline: none !important;
+            box-shadow: none !important;
+            color: var(--dia-chip-color) !important;
+            background-color: color-mix(in srgb, var(--tab-group-color) var(--dia-group-tint), transparent) !important;
+            font-weight: 600 !important;
+            text-align: start !important;
+            transition: background-color 150ms ease, scale 150ms ease !important;
+
+            &:hover
+            {
+                background-color: color-mix(in srgb, var(--tab-group-color) calc(var(--dia-group-tint) + 10%), transparent) !important;
+            }
+
+            &:active
+            {
+                scale: 0.96;
+            }
+
+            /* a small dot in the group colour before the name */
+            &::before
+            {
+                content: "";
+                display: inline-block;
+                width: 6px;
+                height: 6px;
+                margin-inline-end: 6px;
+                border-radius: 50%;
+                vertical-align: middle;
+                translate: 0 -1px;
+                background-color: var(--tab-group-color);
+            }
+
+            /* dragging a tab over it to drop it in */
+            &[dragover-groupTarget]
+            {
+                outline: 2px solid var(--dia-chip-color) !important;
+                outline-offset: -2px !important;
+            }
+        }
+    }
+}
+
+/* Folded groups only show the tab you're on. (The fixed tab width in dia_tabs.css
+   would otherwise keep the other tabs showing.) */
+#tabbrowser-tabs[orient="horizontal"] tab-group[collapsed]:not([movingtabgroup])
+{
+    > .tabbrowser-tab:not([visuallyselected], [multiselected]),
+    > tab-split-view-wrapper:not([hasactivetab])
+    {
+        min-width: 0 !important;
+        max-width: 0 !important;
+        padding: 0 !important;
+        margin-inline: 0 !important;
+        overflow: clip !important;
+        opacity: 0;
+    }
+}
+
+/* ---------- The group's tabs ----------
+   They look like any other tab (floating, or attached when you're on it), with two
+   quiet hints that they belong to the group: the title is tinted in the group's
+   colour, and a short rounded mark in that colour sits under each one. */
+#tabbrowser-tabs tab-group > :is(.tabbrowser-tab, tab-split-view-wrapper > .tabbrowser-tab)
+{
+    .tab-group-line
+    {
+        display: block !important;
+        width: 16px !important;
+        height: 3px !important;
+        border-radius: 3px !important;
+        margin-block: auto 3px !important;
+        margin-inline: auto !important;
+        background-color: var(--tab-group-color) !important;
+        opacity: 0.85;
+        transition: width 200ms ease, opacity 200ms ease !important;
+    }
+
+    &:hover .tab-group-line
+    {
+        width: 28px !important;
+        opacity: 1;
+    }
+
+    &:not([visuallyselected], [multiselected]) .tab-label
+    {
+        color: color-mix(in srgb, var(--tab-group-color) 45%, currentColor) !important;
+    }
+
+    /* the tab you're on: a wider mark */
+    &[visuallyselected] .tab-group-line
+    {
+        width: 28px !important;
+        opacity: 1;
+    }
+}
