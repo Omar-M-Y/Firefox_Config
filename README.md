@@ -63,6 +63,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Address bar scrolling | Scroll over the address bar to change tab |
 | Address bar icons | Only show when you hover over the address bar; warnings always show |
 | Settings pages | `about:preferences` and `about:addons` in the same greys (`dia_pages.css`) |
+| Ctrl+Tab switcher | Hold Ctrl and press Tab: your last used tabs as a row of page pictures; a quick press flips to the last tab |
 | Update check | Runs by itself after a Firefox update and only speaks up if a feature broke; `check setup` in the command bar runs it any time |
 | Also | Extensions drawer, tab previews, loading line, loading screen, picture-in-picture and PDF viewer styles |
 

@@ -114,6 +114,10 @@
       exists("dia-archive-tab", "dia-archive-open");
       fn(gBrowser, "removeTab");
     }],
+    ["Ctrl+Tab switcher", "ctrl_tab.uc.js", () => {
+      exists("ctrlTab-panel", "ctrlTab-previews");
+      yes(window.ctrlTab?.__dia, "Firefox's ctrlTab has changed");
+    }],
     ["Tab sleep", "tab_sleep.uc.js", () => fn(gBrowser, "discardBrowser")],
     ["Media player", "media_player.uc.js", () => {
       exists("dia-media");

@@ -73,3 +73,7 @@ user_pref("dia.downloads.ai-rename", "messy");
 // Media player in the toolbar (chrome/JS/media_player.uc.js): taken off the toolbar after
 // this many minutes paused (0 = never).
 user_pref("dia.media.minutes", 5);
+
+// Ctrl+Tab shows your last used tabs as pictures (chrome/JS/ctrl_tab.uc.js).
+// false: plain Ctrl+Tab, left to right.
+user_pref("browser.ctrlTab.sortByRecentlyUsed", true);
