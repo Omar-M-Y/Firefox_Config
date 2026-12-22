@@ -271,7 +271,6 @@
   document.documentElement.append(list);
 
   const card = make("div", "dia-media-card");
-  const cardBackdrop = make("div", "dia-media-card-backdrop"); // blurred artwork
   const cardArt = make("img", "dia-media-card-art");
   cardArt.setAttribute("alt", "");
   const cardTitle = make("div", "dia-media-card-title");
@@ -295,9 +294,10 @@
   goButton.setAttribute("title", "Go to the tab");
   controls.append(pipButton, cardPrev, cardPlay, cardNext, goButton);
 
+  // Fills the card, behind everything else
   const cardArtBox = make("div", "dia-media-card-artbox");
   cardArtBox.append(cardArt);
-  card.append(cardBackdrop, cardArtBox, cardTitle, cardArtist, seek, times, controls);
+  card.append(cardArtBox, cardTitle, cardArtist, seek, times, controls);
 
   const others = make("div", "dia-media-others");
   list.append(card, others);
@@ -364,7 +364,6 @@
     const show = (src, kind) => {
       if (cardArt.getAttribute("src") !== src) cardArt.setAttribute("src", src);
       card.setAttribute("art", kind);
-      cardBackdrop.style.backgroundImage = kind == "icon" ? "" : `url("${src.replace(/"/g, "%22")}")`;
     };
     if (artwork) {
       show(artwork, "artwork");
@@ -440,14 +439,15 @@
     fillOthers();
   }
 
+  // Centred under the small player, and always fully inside the window
   function placeList() {
+    const EDGE = 10;
     const r = pill.getBoundingClientRect();
-    const width = 300;
-    let left = r.left + r.width / 2 - width / 2;
-    left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
-    list.style.left = `${left}px`;
+    const width = list.offsetWidth; // --dia-media-card-width, padding included
+    const left = Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - EDGE);
+    list.style.left = `${Math.max(EDGE, left)}px`;
     list.style.top = `${r.bottom + 8}px`;
-    list.style.width = `${width}px`;
+    list.style.maxHeight = `${window.innerHeight - r.bottom - 8 - EDGE}px`;
   }
 
   let openTimer = null;

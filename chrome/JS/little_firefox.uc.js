@@ -194,6 +194,7 @@
             return original.openURI(aURI, aOpenWindowInfo, aWhere, aFlags, ...rest);
           },
         };
+        window.__diaLittleFirefoxLinks = true; // for dia_update_check.uc.js
         console.log("[Little Firefox] ready: links from other apps will open in mini windows");
       }
     } catch (e) {

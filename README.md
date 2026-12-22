@@ -26,7 +26,8 @@ For the toolbar and tab bar to follow each site's colour, also install the **Ada
 Colour** extension. Extensions, bookmarks, logins and Spaces are not part of this folder.
 
 If a Firefox update ever stops the scripts working, run the install script again: updates can
-remove the two loader files from Firefox's program folder.
+remove the two loader files from Firefox's program folder. Firefox shows a message at the bottom of the
+window when that happens.
 
 ## Saving changes
 
@@ -62,6 +63,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Address bar scrolling | Scroll over the address bar to change tab |
 | Address bar icons | Only show when you hover over the address bar; warnings always show |
 | Settings pages | `about:preferences` and `about:addons` in the same greys (`dia_pages.css`) |
+| Update check | Runs by itself after a Firefox update and only speaks up if a feature broke; `check setup` in the command bar runs it any time |
 | Also | Extensions drawer, tab previews, loading line, loading screen, picture-in-picture and PDF viewer styles |
 
 Settings (hours, minutes, on/off) are in `chrome/user.js`, each with a comment.
