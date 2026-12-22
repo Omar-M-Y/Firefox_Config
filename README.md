@@ -47,7 +47,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 
 | Feature | How to use it |
 |---|---|
-| Command bar | `Ctrl+T` or +; `Ctrl+L` edits the current address. `@t` `@b` `@h` `@a` and a space search only tabs, bookmarks, history or actions |
+| Command bar | `Ctrl+T` or +; `Ctrl+L` edits the current address. `@t` `@b` `@h` `@a` and a space search only tabs, bookmarks, history or actions. Type a command, such as "split" or "tidy tabs", to run it |
 | Spaces | Dots by the window buttons; `Ctrl+Alt+1`-`9`. + adds one, right-click a dot to edit it |
 | Split view | `Ctrl+Shift+=` split, `Ctrl+Shift+-` unsplit, `Ctrl+Shift+\` swap, `Ctrl+Alt+Left/Right` change side. Each side has its own toolbar in its page's colour |
 | Glance | `Alt`+click a link to preview it (`Option` on a Mac) |
@@ -57,9 +57,11 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Archive | Tabs unused for 12 hours are archived; `Ctrl+Alt+A` opens the list |
 | Tab sleep | Tabs unused for 30 minutes are unloaded and fade; click to wake |
 | Copy link | `Ctrl+Shift+C` (`Cmd+Shift+C`), without tracking junk |
-| Media player | Right of the address bar while something plays; hover for the big one |
+| Media player | Right of the address bar while something plays; hover for the big one, middle-click to pause and remove it. Goes by itself after 5 minutes paused |
 | AI download names | Messy file names are tidied by a local model |
 | Address bar scrolling | Scroll over the address bar to change tab |
+| Address bar icons | Only show when you hover over the address bar; warnings always show |
+| Settings pages | `about:preferences` and `about:addons` in the same greys (`dia_pages.css`) |
 | Also | Extensions drawer, tab previews, loading line, loading screen, picture-in-picture and PDF viewer styles |
 
 Settings (hours, minutes, on/off) are in `chrome/user.js`, each with a comment.

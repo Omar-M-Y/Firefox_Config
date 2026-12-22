@@ -75,6 +75,17 @@
     showBubble(cleaned != link ? "Clean link copied" : "Link copied");
   }
 
+  // Command for the command bar (command_bar_commands.uc.js)
+  (window.diaCommands ??= []).push(() => [{
+    id: "copy-link",
+    title: "Copy link",
+    words: ["copy link", "copy url", "copy address"],
+    hint: "Copy this page's address",
+    shortcut: AppConstants.platform == "macosx" ? "⇧⌘C" : "Ctrl+Shift+C",
+    icon: "chrome://global/skin/icons/link.svg",
+    run: copyLink,
+  }]);
+
   // Firefox's developer tools claim Ctrl+Shift+C ("pick an element") with a shortcut of
   // their own that runs first. Remove it, including when the developer tools add their
   // shortcuts later on. F12 and the menu still open the developer tools.

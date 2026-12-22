@@ -11,6 +11,8 @@
 
 /* PDF viewer restyle from Natsumi (@import has to come before the other rules) */
 @import "natsumi/pdfjs.css";
+/* Settings and add-ons pages, restyled to match */
+@import "dia_pages.css";
 
 @font-face { font-family: "SF Mono";        src: local("Consolas");             font-weight: 400; font-style: normal; }
 @font-face { font-family: "SF Mono";        src: local("Consolas Bold");        font-weight: 700; font-style: normal; }

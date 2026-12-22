@@ -325,6 +325,24 @@
     });
   }
 
+  // Commands for the command bar (command_bar_commands.uc.js)
+  (window.diaCommands ??= []).push(() => {
+    const commands = [{
+      id: "archive",
+      title: "Archived tabs",
+      words: ["archive", "archived tabs", "open archive"],
+      hint: "Open the Archive panel",
+      shortcut: AppConstants.platform == "macosx" ? "⌥⌘A" : "Ctrl+Alt+A",
+      icon: "chrome://browser/skin/history.svg",
+      run: openPanel,
+    }];
+    const tab = gBrowser.selectedTab;
+    if (!tab.pinned && gBrowser.tabs.length > 1) {
+      commands.push({ id: "archive-tab", title: "Archive this tab", words: ["archive tab", "archive this tab"], hint: "Close it and keep it in the archive", icon: "chrome://browser/skin/closed-tabs.svg", run: () => archiveNow([tab]) });
+    }
+    return commands;
+  });
+
   // Ctrl+Alt+A (Cmd+Option+A on a Mac)
   window.addEventListener("keydown", event => {
     const accel = AppConstants.platform == "macosx" ? event.metaKey : event.ctrlKey;

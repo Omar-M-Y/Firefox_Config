@@ -2,32 +2,28 @@
    Styles for JS/media_player.uc.js: a small pill right of the address bar with the
    media playing in this window's tabs.
 
-   --dia-media-max-width   widest the player gets (the title is cut off with "...")
+   Just the artwork and moving bars; hovering opens the bigger player.
+
+   --dia-media-size        width of the small player
    --dia-media-art-size    size of the artwork / site icon */
 :root
 {
-    --dia-media-max-width: 270px;
+    --dia-media-size: 58px;
     --dia-media-art-size: 22px;
 }
 
 #dia-media
 {
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: 1px;
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: var(--dia-media-max-width);
+    display: block;
+    flex: none;
+    width: var(--dia-media-size);
     /* Same height, centring and pill shape as the address bar */
     align-self: center;
     height: 32px;
     margin-block: 0;
     margin-inline: 6px 2px;
-    padding-inline: 5px 4px;
-    border-radius: 16px;
-    overflow: clip;
-    background-color: color-mix(in srgb, currentColor 7%, transparent);
+    padding: 0;
     -moz-window-dragging: no-drag;
     animation: dia-media-in 200ms ease-out;
 
@@ -37,16 +33,26 @@
     }
 }
 
-/* Artwork and text: click to go to the tab */
-.dia-media-info
+/* The player itself */
+.dia-media-pill
 {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex: 1 1 auto;
-    min-width: 0;
-    padding-inline-end: 6px;
+    padding-inline: 5px 9px;
+    border-radius: 16px;
+    overflow: clip;
     cursor: pointer;
+    -moz-window-dragging: no-drag;
+    background-color: color-mix(in srgb, currentColor 7%, transparent);
+    transition: background-color 200ms ease, box-shadow 250ms ease;
+
+    &:hover
+    {
+        background-color: color-mix(in srgb, currentColor 13%, transparent);
+    }
 }
 
 .dia-media-art
@@ -56,6 +62,9 @@
     height: var(--dia-media-art-size);
     border-radius: 50%;
     object-fit: cover;
+    /* the plain globe, for sites without an icon, in the toolbar's text colour */
+    -moz-context-properties: fill;
+    fill: currentColor;
 }
 
 .dia-media-text
@@ -137,73 +146,9 @@
     --dia-media-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z'/></svg>");
 }
 
-#dia-media[playing] .dia-media-play,
 .dia-media-row[playing] .dia-media-play
 {
     --dia-media-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='5' y='4' width='5' height='16' rx='1.5'/><rect x='14' y='4' width='5' height='16' rx='1.5'/></svg>");
-}
-
-/* Previous / next track */
-#dia-media[tracks] .dia-media-prev
-{
-    --dia-media-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M19 5.5v13a1 1 0 0 1-1.55.83L8 13v6H5V5h3v6l9.45-6.33A1 1 0 0 1 19 5.5z'/></svg>");
-}
-
-#dia-media[tracks] .dia-media-next
-{
-    --dia-media-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M5 5.5v13a1 1 0 0 0 1.55.83L16 13v6h3V5h-3v6L6.55 4.67A1 1 0 0 0 5 5.5z'/></svg>");
-}
-
-/* Back / forward 5 seconds (sites without tracks, like most videos): a circular
-   arrow with a 5 inside, so they don't look like previous / next video */
-#dia-media:not([tracks]) :is(.dia-media-prev, .dia-media-next)::before
-{
-    width: 16px;
-    height: 16px;
-}
-
-#dia-media:not([tracks]) .dia-media-prev
-{
-    --dia-media-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'><path stroke-width='2' d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path stroke-width='2' d='M3 3v5h5'/><path stroke-width='1.8' d='M14.2 8.6h-3.5l-.45 3.1c.45-.3 1-.45 1.6-.45 1.45 0 2.45.95 2.45 2.3s-1.05 2.35-2.5 2.35c-.9 0-1.65-.35-2.1-.95'/></svg>");
-}
-
-#dia-media:not([tracks]) .dia-media-next
-{
-    --dia-media-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'><path stroke-width='2' d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/><path stroke-width='2' d='M21 3v5h-5'/><path stroke-width='1.8' d='M14.2 8.6h-3.5l-.45 3.1c.45-.3 1-.45 1.6-.45 1.45 0 2.45.95 2.45 2.3s-1.05 2.35-2.5 2.35c-.9 0-1.65-.35-2.1-.95'/></svg>");
-}
-
-/* "2/3" when several tabs have media */
-.dia-media-count
-{
-    flex: none;
-    padding-inline: 3px 2px;
-    font-size: 10px;
-    font-variant-numeric: tabular-nums;
-    opacity: 0.6;
-
-    &:empty
-    {
-        display: none;
-    }
-}
-
-/* Thin progress line along the bottom */
-.dia-media-progress
-{
-    position: absolute;
-    inset-inline-start: 0;
-    bottom: 0;
-    height: 2px;
-    width: calc(var(--dia-media-progress, 0) * 100%);
-    background-color: currentColor;
-    opacity: 0.45;
-    transition: width 500ms linear;
-    pointer-events: none;
-
-    &[hidden]
-    {
-        display: none;
-    }
 }
 
 /* ---------- Several tabs with media ---------- */
@@ -211,27 +156,25 @@
 /* A stack of cards: one or two thin edges peek out under the player */
 #dia-media
 {
-    transition: box-shadow 250ms ease;
-
-    &[stacked]
+    &[stacked] .dia-media-pill
     {
         box-shadow: 0 3.5px 0 -1.5px color-mix(in srgb, currentColor 13%, transparent);
     }
 
-    &[stacked="3"]
+    &[stacked="3"] .dia-media-pill
     {
         box-shadow: 0 3.5px 0 -1.5px color-mix(in srgb, currentColor 13%, transparent),
                     0 6.5px 0 -3.5px color-mix(in srgb, currentColor 8%, transparent);
     }
 }
 
-/* Switching: the artwork and title slide in from below (next) or above (previous) */
-.dia-media-info.dia-media-swap-down
+/* Switching: the artwork slides in from below (next) or above (previous) */
+.dia-media-swap-down .dia-media-art
 {
     animation: dia-media-swap-down 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
-.dia-media-info.dia-media-swap-up
+.dia-media-swap-up .dia-media-art
 {
     animation: dia-media-swap-up 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
@@ -345,38 +288,59 @@
     }
 }
 
-/* Moving bars beside media that's playing */
+/* Moving bars while it plays (an animation, not the actual sound). Each has its own
+   pace so they never fall into step; paused, they shrink to dots. */
 .dia-media-bars
 {
-    display: none;
-    align-items: flex-end;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
     gap: 2px;
-    height: 12px;
-
-    .dia-media-row[playing] &
-    {
-        display: flex;
-    }
+    height: 14px;
+    margin-inline-start: auto;
+    padding-inline-start: 6px;
 
     span
     {
         width: 2.5px;
         height: 100%;
-        border-radius: 1px;
+        border-radius: 2px;
         background-color: currentColor;
-        opacity: 0.7;
-        transform-origin: bottom;
-        animation: dia-media-bar 900ms ease-in-out infinite alternate;
-
-        &:nth-child(2) { animation-delay: -300ms; }
-        &:nth-child(3) { animation-delay: -600ms; }
+        opacity: 0.8;
+        scale: 1 0.2;
+        transition: scale 250ms ease, opacity 250ms ease;
     }
+
+    :is(#dia-media, .dia-media-row):not([playing]) & span
+    {
+        opacity: 0.45;
+    }
+
+    :is(#dia-media, .dia-media-row)[playing] & span
+    {
+        animation: dia-media-bar 1100ms ease-in-out infinite;
+
+        &:nth-child(1) { animation-duration: 1150ms; animation-delay: -200ms; }
+        &:nth-child(2) { animation-duration: 870ms; animation-delay: -650ms; }
+        &:nth-child(3) { animation-duration: 1010ms; animation-delay: -420ms; }
+        &:nth-child(4) { animation-duration: 790ms; animation-delay: -90ms; }
+    }
+}
+
+/* only beside rows that are playing */
+.dia-media-row:not([playing]) .dia-media-bars
+{
+    display: none;
 }
 
 @keyframes dia-media-bar
 {
-    from { scale: 1 0.3; }
-    to   { scale: 1 1; }
+    0%, 100% { scale: 1 0.3; }
+    20%      { scale: 1 0.85; }
+    40%      { scale: 1 0.45; }
+    65%      { scale: 1 1; }
+    85%      { scale: 1 0.55; }
 }
 
 @keyframes dia-media-in
@@ -395,15 +359,16 @@
         animation: none;
     }
 
-    .dia-media-progress
-    {
-        transition: none;
-    }
-
-    .dia-media-info:is(.dia-media-swap-up, .dia-media-swap-down),
-    .dia-media-bars span
+    :is(.dia-media-swap-up, .dia-media-swap-down) .dia-media-art
     {
         animation: none;
+    }
+
+    #dia-media[playing] .dia-media-bars span,
+    .dia-media-row[playing] .dia-media-bars span
+    {
+        animation: none;
+        scale: 1 0.7;
     }
 
     .dia-media-list,
@@ -675,6 +640,8 @@
     --dia-media-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M5 5.5v13a1 1 0 0 0 1.55.83L16 13v6h3V5h-3v6L6.55 4.67A1 1 0 0 0 5 5.5z'/></svg>");
 }
 
+/* Back / forward 5 seconds (sites without tracks, like most videos): a circular arrow
+   with a 5 inside, so they don't look like previous / next video */
 .dia-media-card:not([tracks]) .dia-media-prev
 {
     --dia-media-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round'><path stroke-width='2' d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path stroke-width='2' d='M3 3v5h5'/><path stroke-width='1.8' d='M14.2 8.6h-3.5l-.45 3.1c.45-.3 1-.45 1.6-.45 1.45 0 2.45.95 2.45 2.3s-1.05 2.35-2.5 2.35c-.9 0-1.65-.35-2.1-.95'/></svg>");

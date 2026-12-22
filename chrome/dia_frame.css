@@ -110,6 +110,36 @@
     }
 }
 
+/* The icons in the address bar (site shield / badge, search engine, bookmark star,
+   reader view, translate, zoom ...) only show while the mouse is over the bar. They keep
+   their space, so the address doesn't move. They also show while you type in the bar,
+   reach them with the keyboard, or have one's panel open.
+   Always shown, because they warn you about something: the "not secure" and data breach
+   shields, permission questions, and the permission / camera / microphone icons. */
+#urlbar
+{
+    #trust-icon-container,
+    #tracking-protection-icon-container,
+    #identity-icon-box,
+    .searchmode-switcher,
+    #page-action-buttons
+    {
+        transition: opacity 120ms ease !important;
+    }
+
+    &:not(:hover, :focus-within, [focused], [open], [popover-open], [breakout-extend], [commandbar], [searchmode])
+    {
+        #trust-icon-container:not(.insecure, .breached, .warning, [open]),
+        #tracking-protection-icon-container:not([open]),
+        #identity-box:not(.notSecure, .notSecureText, .mixedActiveContent, .mixedDisplayContent, .weakCipher, .certErrorPage, .httpsOnlyErrorPage) > #identity-icon-box:not([open]),
+        .searchmode-switcher:not([open], [aria-expanded="true"]),
+        #page-action-buttons:not(:has([open], [aria-expanded="true"]))
+        {
+            opacity: 0 !important;
+        }
+    }
+}
+
 /* ==================== Card layout ====================
    The toolbar + web page form one rounded card, inset from the window edges. */
 

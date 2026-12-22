@@ -52,6 +52,17 @@
     return true;
   }
 
+  // Commands for the command bar (command_bar_commands.uc.js)
+  const SHIFT = AppConstants.platform == "macosx" ? "⇧⌘" : "Ctrl+Shift+";
+  (window.diaCommands ??= []).push(() =>
+    gBrowser.selectedTab?.splitview
+      ? [
+          { id: "unsplit", title: "Unsplit", words: ["unsplit", "close split"], hint: "Back to two separate tabs", shortcut: SHIFT + "-", icon: "chrome://browser/skin/tabs.svg", run: unsplit },
+          { id: "swap", title: "Swap sides", words: ["swap", "swap sides"], hint: "Switch the two sides of the split", shortcut: SHIFT + "\\", icon: "chrome://global/skin/icons/swap-horizontal-20.svg", run: swap },
+        ]
+      : [{ id: "split", title: "Split view", words: ["split", "split view"], hint: "This tab and another, side by side", shortcut: SHIFT + "=", icon: "chrome://browser/skin/split-view-right-16.svg", run: split }]
+  );
+
   window.addEventListener(
     "keydown",
     (event) => {

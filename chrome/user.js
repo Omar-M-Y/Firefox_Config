@@ -69,3 +69,7 @@ user_pref("browser.sessionstore.max_tabs_undo", 50);
 // AI download names (chrome/JS/download_rename.uc.js), run by a local model on this PC:
 // "messy" renames only code-like names, "all" every download, "off" never
 user_pref("dia.downloads.ai-rename", "messy");
+
+// Media player in the toolbar (chrome/JS/media_player.uc.js): taken off the toolbar after
+// this many minutes paused (0 = never).
+user_pref("dia.media.minutes", 5);

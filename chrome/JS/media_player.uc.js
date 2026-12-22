@@ -1,18 +1,22 @@
 // ==UserScript==
 // @name           Dia media player
 // @description    A small player in the toolbar, right of the address bar, for media
-//                 playing in this window's tabs (like Natsumi's miniplayer). It shows the
-//                 artwork, title and artist, with previous / play-pause / next buttons
-//                 (or back/forward 5 seconds when the site has no tracks) and a thin
-//                 progress line.
-//                 - Click the artwork or title: go to that tab.
-//                 - Hover over it: a bigger player pops out with large artwork, a seek
-//                   bar (click or drag), the controls, picture-in-picture and "go to
-//                   tab". Other tabs with media are listed under it (click one to show
-//                   it, double-click to go to its tab, or play/pause it from the list).
-//                 - Several tabs with media: the player looks like a stack of cards;
-//                   scroll over it to flip through them.
-//                 It hides itself when no tab has media. Styles: dia_media.css.
+//                 playing in this window's tabs. Normally it's just the artwork and
+//                 little bars that move while it plays.
+//                 - Hover over it (or click it): a bigger player opens under it with
+//                   large artwork, a seek bar (click or drag), previous / play-pause /
+//                   next (or back/forward 5 seconds when the site has no tracks),
+//                   picture-in-picture and "go to tab". Other tabs with media are listed
+//                   there too (click one to show it, double-click to go to its tab, or
+//                   play/pause it from the list). It closes when the mouse leaves.
+//                 - Middle-click it: pauses that tab's media and takes it off the
+//                   toolbar. It comes back as soon as you play it again.
+//                 - Several tabs with media: it looks like a stack of cards; scroll over
+//                   it to flip through them.
+//                 Media paused for 5 minutes ("dia.media.minutes" in about:config /
+//                 user.js, 0 = never) or in a tab that goes to sleep is taken off too.
+//                 The bars are an animation: they don't follow the actual sound.
+//                 Styles: dia_media.css.
 // ==/UserScript==
 
 (function () {
@@ -33,21 +37,18 @@
   item.id = "dia-media";
   item.hidden = true;
 
-  const info = make("div", "dia-media-info");
+  const pill = make("div", "dia-media-pill");
   const art = make("img", "dia-media-art");
   art.setAttribute("alt", "");
-  const text = make("div", "dia-media-text");
-  const title = make("div", "dia-media-title");
-  const artist = make("div", "dia-media-artist");
-  text.append(title, artist);
-  info.append(art, text);
 
-  const prev = make("button", "dia-media-btn dia-media-prev");
-  const play = make("button", "dia-media-btn dia-media-play");
-  const next = make("button", "dia-media-btn dia-media-next");
-  const count = make("div", "dia-media-count");
-  const progress = make("div", "dia-media-progress");
-  item.append(info, prev, play, next, count, progress);
+  // Little bars that move while it plays
+  const makeBars = () => {
+    const bars = make("div", "dia-media-bars");
+    bars.append(make("span"), make("span"), make("span"), make("span"));
+    return bars;
+  };
+  pill.append(art, makeBars());
+  item.append(pill);
 
   try {
     urlbarContainer.after(item);
@@ -104,9 +105,9 @@
 
   // Slide the artwork and title in from above or below when the media changes
   function swap(direction) {
-    info.classList.remove("dia-media-swap-up", "dia-media-swap-down");
-    void info.offsetWidth; // restart the animation
-    info.classList.add(`dia-media-swap-${direction}`);
+    pill.classList.remove("dia-media-swap-up", "dia-media-swap-down");
+    void pill.offsetWidth; // restart the animation
+    pill.classList.add(`dia-media-swap-${direction}`);
   }
 
   function switchTo(tab) {
@@ -131,7 +132,40 @@
     render();
   }
 
-  // ---------- Progress line ----------
+  // ---------- Taking it off the toolbar ----------
+  // Middle-click: pause it and take it off. Playing it again brings it back (see hook).
+  function dismiss(tab) {
+    if (!tab) return;
+    const c = controllerOf(tab);
+    if (isPlaying(c)) togglePlay(c);
+    remove(tab);
+  }
+
+  // Paused for a while
+  const MINUTES_PREF = "dia.media.minutes";
+  const DEFAULT_MINUTES = 5;
+  const pausedSince = new WeakMap(); // tab -> time
+
+  function checkPaused() {
+    if (!tabs.length) return;
+    const limit = Services.prefs.getIntPref(MINUTES_PREF, DEFAULT_MINUTES) * 60 * 1000;
+    const now = Date.now();
+    for (const tab of [...tabs]) {
+      if (isPlaying(controllerOf(tab))) {
+        pausedSince.delete(tab);
+      } else if (!pausedSince.has(tab)) {
+        pausedSince.set(tab, now);
+      } else if (limit > 0 && now - pausedSince.get(tab) >= limit) {
+        // not from under the mouse, or while the big player is open
+        if (item.matches(":hover") || list.hasAttribute("open")) continue;
+        pausedSince.delete(tab);
+        remove(tab);
+      }
+    }
+  }
+  setInterval(checkPaused, 5000);
+
+  // ---------- Where it's up to ----------
   function positionNow(c) {
     const s = positions.get(c);
     if (!s || !(s.duration > 0) || !isFinite(s.duration)) return null;
@@ -149,13 +183,6 @@
     s.playing = isPlaying(c);
   }
 
-  function updateProgress() {
-    const c = controllerOf(current);
-    const p = c ? positionNow(c) : null;
-    progress.hidden = p == null;
-    if (p != null) item.style.setProperty("--dia-media-progress", p);
-  }
-
   // Position in seconds: { now, total }, or null when the site doesn't say
   function secondsOf(c) {
     const s = positions.get(c);
@@ -165,7 +192,6 @@
 
   setInterval(() => {
     if (item.hidden || !item.hasAttribute("playing")) return;
-    updateProgress();
     if (list.hasAttribute("open")) updateSeek();
   }, 500);
 
@@ -177,6 +203,12 @@
     // (any tab's change can show in the list, so always redraw)
     c.addEventListener("playbackstatechange", () => {
       rebase(c);
+      // Played again after being taken off the toolbar: straight back
+      if (isPlaying(c) && !tabs.some(t => controllerOf(t) === c)) {
+        const tab = [...gBrowser.tabs].find(t => controllerOf(t) === c);
+        if (tab) add(tab);
+      }
+      checkPaused();
       render();
     });
     c.addEventListener("metadatachange", () => render());
@@ -189,7 +221,7 @@
         at: performance.now(),
         playing: isPlaying(c),
       });
-      if (c === controllerOf(current)) updateProgress();
+      if (c === controllerOf(current) && list.hasAttribute("open")) updateSeek();
     });
     // The page no longer has media (closed, navigated away)
     c.addEventListener("deactivated", () => {
@@ -204,7 +236,10 @@
     // (gBrowser.tabs rather than comparing windows: the script loader wraps `window`,
     // so it never equals a tab's own window)
     const open = gBrowser.tabs;
-    tabs = tabs.filter(t => t.isConnected && !t.closing && open.includes(t));
+    // ("pending": the tab was put to sleep)
+    tabs = tabs.filter(
+      t => t.isConnected && !t.closing && !t.hasAttribute("pending") && open.includes(t)
+    );
     if (current && !tabs.includes(current)) current = tabs[0] ?? null;
 
     const c = controllerOf(current);
@@ -221,26 +256,10 @@
     else item.removeAttribute("stacked");
 
     const metadata = metadataOf(c);
-    title.textContent = metadata.title || current.label;
-    artist.textContent = metadata.artist || hostOf(current);
-
     const src = artFor(current, metadata);
     if (art.getAttribute("src") !== src) art.setAttribute("src", src);
 
-    const keys = c.supportedKeys || [];
-    const tracks = keys.includes("nexttrack") || keys.includes("previoustrack");
-    item.toggleAttribute("tracks", tracks);
     item.toggleAttribute("playing", isPlaying(c));
-    prev.disabled = !keys.includes(tracks ? "previoustrack" : "seekbackward");
-    next.disabled = !keys.includes(tracks ? "nexttrack" : "seekforward");
-
-    prev.setAttribute("title", tracks ? "Previous" : `Back ${SEEK_SECONDS} seconds`);
-    next.setAttribute("title", tracks ? "Next" : `Forward ${SEEK_SECONDS} seconds`);
-    play.setAttribute("title", isPlaying(c) ? "Pause" : "Play");
-
-    count.textContent = tabs.length > 1 ? `${tabs.indexOf(current) + 1}/${tabs.length}` : "";
-
-    updateProgress();
     if (list.hasAttribute("open")) fillList();
   }
 
@@ -250,8 +269,6 @@
   // With several tabs playing, the others are listed underneath.
   const list = make("div", "dia-media-list");
   document.documentElement.append(list);
-  let openTimer = null;
-  let closeTimer = null;
 
   const card = make("div", "dia-media-card");
   const cardBackdrop = make("div", "dia-media-card-backdrop"); // blurred artwork
@@ -369,8 +386,8 @@
     card.toggleAttribute("playing", isPlaying(c));
     cardPrev.disabled = !keys.includes(tracks ? "previoustrack" : "seekbackward");
     cardNext.disabled = !keys.includes(tracks ? "nexttrack" : "seekforward");
-    cardPrev.setAttribute("title", prev.getAttribute("title"));
-    cardNext.setAttribute("title", next.getAttribute("title"));
+    cardPrev.setAttribute("title", tracks ? "Previous" : `Back ${SEEK_SECONDS} seconds`);
+    cardNext.setAttribute("title", tracks ? "Next" : `Forward ${SEEK_SECONDS} seconds`);
     cardPlay.setAttribute("title", isPlaying(c) ? "Pause" : "Play");
     updateSeek();
   }
@@ -396,9 +413,7 @@
       rowArtist.textContent = metadata.artist || hostOf(tab);
       rowText.append(rowTitle, rowArtist);
 
-      // Little moving bars while it plays
-      const bars = make("div", "dia-media-bars");
-      bars.append(make("span"), make("span"), make("span"));
+      const bars = makeBars();
 
       const rowPlay = make("button", "dia-media-btn dia-media-play");
       rowPlay.setAttribute("title", isPlaying(c) ? "Pause" : "Play");
@@ -426,8 +441,8 @@
   }
 
   function placeList() {
-    const r = item.getBoundingClientRect();
-    const width = Math.max(r.width, 300);
+    const r = pill.getBoundingClientRect();
+    const width = 300;
     let left = r.left + r.width / 2 - width / 2;
     left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
     list.style.left = `${left}px`;
@@ -435,7 +450,11 @@
     list.style.width = `${width}px`;
   }
 
+  let openTimer = null;
+  let closeTimer = null;
+
   function openList() {
+    clearTimeout(openTimer);
     clearTimeout(closeTimer);
     if (item.hidden || list.hasAttribute("open")) return;
     // Same text colour as the toolbar
@@ -453,24 +472,59 @@
     else closeTimer = setTimeout(() => list.removeAttribute("open"), 260);
   }
 
-  // A short pause before opening, so passing the mouse over doesn't flash it
+  // A short pause before opening, so passing the mouse over doesn't set it off, and
+  // before closing, so there's time to move onto the big player
   item.addEventListener("mouseenter", () => {
-    clearTimeout(closeTimer);
     clearTimeout(openTimer);
-    openTimer = setTimeout(openList, 300);
+    clearTimeout(closeTimer);
+    openTimer = setTimeout(openList, 200);
   });
   item.addEventListener("mouseleave", () => closeList(false));
-  // Clicking the small player (its buttons or title) shouldn't wait for the popout
-  item.addEventListener("mousedown", () => clearTimeout(openTimer));
   list.addEventListener("mouseenter", () => clearTimeout(closeTimer));
   list.addEventListener("mouseleave", () => closeList(false));
-  window.addEventListener("blur", () => closeList(true));
+
+  // Click: open it without the pause. Middle-click: pause it and take it off.
+  pill.addEventListener("click", event => {
+    if (event.button == 0) openList();
+  });
+  pill.addEventListener("mousedown", event => {
+    if (event.button == 1) event.preventDefault();
+  });
+  pill.addEventListener("auxclick", event => {
+    if (event.button != 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dismiss(current);
+  });
+
+  // Close it with a click anywhere else, or Esc
+  window.addEventListener("mousedown", event => {
+    if (!list.hasAttribute("open")) return;
+    if (!list.contains(event.target) && !item.contains(event.target)) closeList(true);
+  }, true);
+  window.addEventListener("keydown", event => {
+    if (event.key != "Escape" || !list.hasAttribute("open")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeList(true);
+  }, true);
+  window.addEventListener("deactivate", () => closeList(true)); // another window in front
   window.addEventListener("resize", () => closeList(true));
 
   // ---------- The popout's controls ----------
   cardPlay.addEventListener("click", () => togglePlay(controllerOf(current)));
-  cardPrev.addEventListener("click", () => prev.click());
-  cardNext.addEventListener("click", () => next.click());
+  cardPrev.addEventListener("click", () => {
+    const c = controllerOf(current);
+    if (!c) return;
+    if (card.hasAttribute("tracks")) c.prevTrack();
+    else c.seekBackward(SEEK_SECONDS);
+  });
+  cardNext.addEventListener("click", () => {
+    const c = controllerOf(current);
+    if (!c) return;
+    if (card.hasAttribute("tracks")) c.nextTrack();
+    else c.seekForward(SEEK_SECONDS);
+  });
   goButton.addEventListener("click", () => {
     if (current) gBrowser.selectedTab = current;
     closeList(true);
@@ -524,32 +578,10 @@
       }
     }
     updateSeek();
-    updateProgress();
     if (!list.matches(":hover") && !item.matches(":hover")) closeList(false);
   };
   seek.addEventListener("pointerup", endSeek);
   seek.addEventListener("pointercancel", endSeek);
-
-  // ---------- Buttons ----------
-  play.addEventListener("click", () => togglePlay(controllerOf(current)));
-
-  prev.addEventListener("click", () => {
-    const c = controllerOf(current);
-    if (!c) return;
-    if (item.hasAttribute("tracks")) c.prevTrack();
-    else c.seekBackward(SEEK_SECONDS);
-  });
-
-  next.addEventListener("click", () => {
-    const c = controllerOf(current);
-    if (!c) return;
-    if (item.hasAttribute("tracks")) c.nextTrack();
-    else c.seekForward(SEEK_SECONDS);
-  });
-
-  info.addEventListener("click", () => {
-    if (current) gBrowser.selectedTab = current;
-  });
 
   // Scroll over the player to switch between tabs with media
   item.addEventListener("wheel", event => {
@@ -580,6 +612,8 @@
   });
 
   gBrowser.tabContainer.addEventListener("TabClose", event => remove(event.target));
+  // Put to sleep (tab_sleep.uc.js or Firefox itself)
+  gBrowser.tabContainer.addEventListener("TabBrowserDiscarded", event => remove(event.target));
 
   // Tabs already playing when the window opened
   for (const tab of gBrowser.tabs) {

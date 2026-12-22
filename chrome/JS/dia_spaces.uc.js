@@ -388,6 +388,25 @@
     menu.openPopupAtScreen(event.screenX, event.screenY, true, event);
   });
 
+  // ---------- Commands for the command bar (command_bar_commands.uc.js) ----------
+  // Every other space by name, and "new space"
+
+  (window.diaCommands ??= []).push(() => {
+    const shortcut = AppConstants.platform == "macosx" ? "⌥⌘" : "Ctrl+Alt+";
+    const commands = spaces.map((space, i) => ({
+      id: `space-${space.id}`,
+      title: space.name,
+      words: [space.name, `${space.name} space`, `go to ${space.name}`],
+      hint: "Go to this space",
+      shortcut: i < 9 ? shortcut + (i + 1) : "",
+      icon: "chrome://browser/skin/fxa/circle.svg",
+      colour: space.color,
+      run: () => switchTo(space.id),
+    })).filter(command => command.id != `space-${active}`);
+    commands.push({ id: "new-space", title: "New space", words: ["new space", "add space"], hint: "Add a space with its own tabs and logins", icon: "chrome://global/skin/icons/plus.svg", run: () => addButton.click() });
+    return commands;
+  });
+
   // ---------- Tab menu: Move to space ----------
 
   function moveTabs(tabs, id) {

@@ -155,6 +155,25 @@
     });
   }
 
+  // ---------- Commands for the command bar (command_bar_commands.uc.js) ----------
+
+  (window.diaCommands ??= []).push(() => {
+    const enough = looseTabs().length >= MIN_TABS;
+    const commands = [{
+      id: "tidy",
+      title: "Tidy tabs",
+      words: ["tidy", "tidy tabs"],
+      hint: busy ? "Already tidying…" : enough ? "Sort loose tabs into groups" : `Needs at least ${MIN_TABS} loose tabs`,
+      shortcut: AppConstants.platform == "macosx" ? "⌥⌘G" : "Ctrl+Alt+G",
+      icon: "chrome://browser/skin/tabbrowser/tab-groups.svg",
+      run: tidy,
+    }];
+    if (canUndo()) {
+      commands.push({ id: "undo-tidy", title: "Undo tidy", words: ["undo tidy", "untidy"], hint: "Take the tabs back out of their groups", icon: "chrome://global/skin/icons/undo.svg", run: undo });
+    }
+    return commands;
+  });
+
   // ---------- Ctrl+Alt+G (Cmd+Option+G on a Mac) ----------
 
   window.addEventListener("keydown", event => {

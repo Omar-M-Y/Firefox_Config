@@ -97,6 +97,17 @@
     }
   }
 
+  // Command for the command bar (command_bar_commands.uc.js)
+  (window.diaCommands ??= []).push(() => [{
+    id: "little-firefox",
+    title: "Little Firefox",
+    words: ["little firefox", "mini window", "new mini window"],
+    hint: "Open a mini window",
+    shortcut: AppConstants.platform == "macosx" ? "⌥⌘N" : "Ctrl+Alt+N",
+    icon: "chrome://browser/skin/window-firefox.svg",
+    run: () => openMini(),
+  }]);
+
   function init() {
     // Shortcut: Ctrl+Alt+N / Cmd+Option+N opens a mini window from any window.
     window.addEventListener(
