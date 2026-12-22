@@ -17,6 +17,7 @@
      dia_groups.css      tab groups as Dia-style tinted chips and tabs (with JS/dia_tab_groups.uc.js)
      dia_split.css       Dia-style split view, a toolbar per side (with JS/split_titlebars.uc.js)
      dia_ctrltab.css     Ctrl+Tab switcher (with JS/ctrl_tab.uc.js)
+     dia_menus.css       see-through, blurred menus and panels
      dia_check.css       message when an update stops the scripts (with JS/dia_update_check.uc.js)
      natsumi/pip.css     picture-in-picture player, from Natsumi (see the file)
 
@@ -39,5 +40,6 @@
 @import "dia_groups.css";
 @import "dia_split.css";
 @import "dia_ctrltab.css";
+@import "dia_menus.css";
 @import "dia_check.css";
 @import "natsumi/pip.css";

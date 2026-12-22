@@ -1,0 +1,50 @@
+/* ==================== Glass menus and panels ====================
+   The hamburger menu, right-click menus and other panels, blurred like the command bar.
+   Loaded from userChrome.css.
+
+   Each of these is a separate little window, so CSS can't blur the page behind it like
+   it does for the command bar. Windows 11 does the blurring instead ("acrylic"), turned
+   on in user.js with widget.windows.mica.popups. Windows also draws their rounded
+   corners, border and shadow. Everything here only applies while that's available: not
+   on a Mac, or with Settings > Personalisation > Colours > Transparency effects off.
+
+   (The address bar's list is part of the window: its glass is in dia_commandbar.css.)
+
+   --dia-menu-glass-opacity   how solid menus are (100% = no glass) */
+@media (-moz-windows-mica-popups)
+{
+    :root
+    {
+        --dia-menu-glass-opacity: 62%;
+    }
+
+    /* Not the lists of choices on web pages: those use the page's own colours */
+    :is(panel[type="arrow"], #ctrlTab-panel, menupopup):not(#ContentSelectDropdown > menupopup)
+    {
+        --dia-menu-text: var(--toolbar-text-color, white);
+        /* black behind light text, white behind dark text */
+        --dia-menu-push: oklch(from var(--dia-menu-text) clamp(0, (0.6 - l) * 1000, 1) 0 0);
+        --panel-background-color: color-mix(in srgb,
+            color-mix(in srgb, var(--dia-frame-color, rgb(28 27 34)), var(--dia-menu-push) 22%)
+            var(--dia-menu-glass-opacity), transparent) !important;
+        --panel-background: var(--panel-background-color) !important;
+        --panel-text-color: var(--dia-menu-text) !important;
+        --panel-color: var(--dia-menu-text) !important;
+    }
+
+    /* Firefox only asks Windows for the blur behind right-click style menus; ask for it
+       behind panels too, and leave the corners, border and shadow to Windows */
+    :is(panel[type="arrow"], #ctrlTab-panel)
+    {
+        appearance: auto !important;
+        -moz-default-appearance: menupopup !important;
+        --panel-border-color: transparent !important;
+        --panel-border-radius: 0px !important;
+        --panel-box-shadow: none !important;
+        --panel-box-shadow-margin: 0px !important;
+        --panel-shadow: none !important;
+        --panel-shadow-margin: 0px !important;
+        /* the glass itself can't slide, so the contents don't either */
+        transform: none !important;
+    }
+}

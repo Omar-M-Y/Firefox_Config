@@ -64,6 +64,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Address bar icons | Only show when you hover over the address bar; warnings always show |
 | Settings pages | `about:preferences` and `about:addons` in the same greys (`dia_pages.css`) |
 | Ctrl+Tab switcher | Hold Ctrl and press Tab: your last used tabs as a row of page pictures; a quick press flips to the last tab |
+| Glass menus | The address bar list, menus and panels are see-through and blurred like the command bar (menus and panels: Windows 11 only, with Transparency effects on) |
 | Update check | Runs by itself after a Firefox update and only speaks up if a feature broke; `check setup` in the command bar runs it any time |
 | Also | Extensions drawer, tab previews, loading line, loading screen, picture-in-picture and PDF viewer styles |
 

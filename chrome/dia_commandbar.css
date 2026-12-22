@@ -111,8 +111,9 @@
     --commandbar-glass-edge: color-mix(in srgb, white 14%, transparent);
 }
 
-#urlbar[commandbar] > .urlbar-background,
-#urlbar[commandbar] > .urlbarView > .urlbarView-background
+/* (also the normal address bar while its suggestions are open) */
+#urlbar:is([commandbar], [popover-open]) > .urlbar-background,
+#urlbar:is([commandbar], [popover-open]) > .urlbarView > .urlbarView-background
 {
     background-color: color-mix(in srgb, var(--urlbar-background-color-focus) var(--commandbar-glass-opacity), transparent) !important;
     backdrop-filter: blur(var(--commandbar-glass-blur)) saturate(160%) brightness(1.05) !important;

@@ -77,3 +77,6 @@ user_pref("dia.media.minutes", 5);
 // Ctrl+Tab shows your last used tabs as pictures (chrome/JS/ctrl_tab.uc.js).
 // false: plain Ctrl+Tab, left to right.
 user_pref("browser.ctrlTab.sortByRecentlyUsed", true);
+
+// Windows blurs the page behind menus and panels (chrome/dia_menus.css). 0: solid menus.
+user_pref("widget.windows.mica.popups", 1);

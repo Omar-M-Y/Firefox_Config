@@ -106,6 +106,7 @@
     letter-spacing: 0.02em;
     opacity: 0.6;
     background: var(--panel-background);
+    backdrop-filter: blur(14px); /* rows scroll underneath, and the panel is see-through */
 }
 
 .dia-archive-row

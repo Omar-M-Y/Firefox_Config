@@ -4,8 +4,7 @@
    at the top of that file go with the paddings here. Loaded from userChrome.css. */
 #ctrlTab-panel
 {
-    /* (a separate window as far as Windows is concerned, so the page behind can't be
-       blurred like it is behind the command bar: nearly solid instead) */
+    /* Nearly solid; dia_menus.css makes it glass where Windows can blur behind it */
     --dia-ctrltab-text: var(--toolbar-text-color, white);
     /* black when the text is light, white when it's dark: the frame colour is pushed
        that way, so the text always stands out */
