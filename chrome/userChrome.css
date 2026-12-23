@@ -1,6 +1,7 @@
 /* ==================== Dia-style Firefox ====================
    Standalone theme (no WaveFox). Each part is in its own file:
 
+     dia_corners.css     the one corner size everything uses
      dia_tabs.css        tabs: attached shape, width, counter, pinned pill
      dia_frame.css       shaded frame, rounded card, colour fade, blended address bar
      dia_icons.css       Lucide toolbar icons (files in dia_icons/)
@@ -18,12 +19,14 @@
      dia_split.css       Dia-style split view, a toolbar per side (with JS/split_titlebars.uc.js)
      dia_ctrltab.css     Ctrl+Tab switcher (with JS/ctrl_tab.uc.js)
      dia_menus.css       see-through, blurred menus and panels
+     dia_appmenu.css     the hamburger menu, in the command bar's style
      dia_check.css       message when an update stops the scripts (with JS/dia_update_check.uc.js)
      natsumi/pip.css     picture-in-picture player, from Natsumi (see the file)
 
    Settings worth changing are CSS variables near the top of each file.
    Needs toolkit.legacyUserProfileCustomizations.stylesheets = true (set by user.js). */
 
+@import "dia_corners.css";
 @import "dia_tabs.css";
 @import "dia_frame.css";
 @import "dia_icons.css";
@@ -41,5 +44,6 @@
 @import "dia_split.css";
 @import "dia_ctrltab.css";
 @import "dia_menus.css";
+@import "dia_appmenu.css";
 @import "dia_check.css";
 @import "natsumi/pip.css";

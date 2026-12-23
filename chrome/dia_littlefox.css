@@ -8,9 +8,30 @@
     /* Space between the window buttons (minimise / maximise / close) and the
        toolbar buttons next to them. Try 8-24px. */
     --littlefox-buttons-gap: 12px;
-    /* Widest the address bar gets in a mini window; the empty toolbar either side of
-       it moves the window. Smaller = more room to drag. */
-    --littlefox-urlbar-width: 380px;
+    /* Widest the address bar opens in a mini window (less if the window is too narrow for
+       it). At rest it's only as wide as the site's name, and the empty toolbar either side
+       moves the window. */
+    --littlefox-urlbar-width: 640px;
+    /* Height of the toolbar (a normal window's is 40px) */
+    --littlefox-bar-height: 30px;
+}
+
+:root[littlefox]
+{
+    /* Room the toolbar's buttons need, which the address bar has to leave free */
+    --littlefox-taken: 300px;
+    @media (min-width: 680px)
+    {
+        --littlefox-taken: 410px; /* centred: the wider side (right), twice */
+    }
+    @media (-moz-platform: macos)
+    {
+        --littlefox-taken: 340px;
+        @media (min-width: 680px)
+        {
+            --littlefox-taken: 450px; /* the window buttons at the left */
+        }
+    }
 }
 
 /* One row while there's only one tab: the tab row is hidden and the window buttons
@@ -41,6 +62,41 @@
         margin-top: var(--dia-frame-gap) !important;
         /* empty parts of the toolbar move the window, like the title bar did */
         -moz-window-dragging: drag;
+        /* slimmer than usual, with everything in it a little smaller to match */
+        height: var(--littlefox-bar-height) !important;
+        min-height: 0 !important;
+        --urlbar-height: calc(var(--littlefox-bar-height) - 4px) !important;
+        --urlbar-container-padding-block: 2px !important;
+
+        .toolbarbutton-1:not(#littlefox-move-button) > .toolbarbutton-icon
+        {
+            width: calc(var(--littlefox-bar-height) - 4px) !important;
+            height: calc(var(--littlefox-bar-height) - 4px) !important;
+            padding: 5px !important;
+        }
+
+        #littlefox-move-button
+        {
+            height: calc(var(--littlefox-bar-height) - 6px) !important;
+        }
+    }
+
+    /* The address sits in the middle of the window, whatever is either side of it.
+       (A narrow window hasn't the room: there it goes between the buttons.) */
+    @media (min-width: 680px)
+    {
+        #nav-bar #urlbar-container
+        {
+            position: absolute !important;
+            inset: 0 !important;
+            margin: auto !important;
+        }
+
+        /* the media player stays by the buttons at the right */
+        #nav-bar #dia-media
+        {
+            margin-inline-start: auto !important;
+        }
     }
 
     #nav-bar :is(#urlbar-container, toolbarbutton, toolbaritem, .titlebar-buttonbox-container)
@@ -55,12 +111,70 @@
     {
         flex: 0 1 var(--littlefox-urlbar-width) !important;
         width: var(--littlefox-urlbar-width) !important;
+        max-width: calc(100vw - var(--littlefox-taken)) !important;
         min-width: 200px !important;
+        transition: flex-basis 160ms ease, width 160ms ease !important;
+    }
+
+    /* At rest: only the site's name, and only as wide as that. Hovering, clicking, typing
+       or an open panel brings back the full address and its icons. */
+    #nav-bar #urlbar-container:has(> #urlbar[littlefox-site][pageproxystate="valid"]:not(:hover, :focus-within,
+        [focused], [open], [popover-open], [breakout-extend], [searchmode])):not(:has([open]))
+    {
+        flex-basis: var(--littlefox-site-width, var(--littlefox-urlbar-width)) !important;
+        width: var(--littlefox-site-width, var(--littlefox-urlbar-width)) !important;
+        min-width: 0 !important;
+
+        .littlefox-site
+        {
+            opacity: 1;
+        }
+
+        :is(#urlbar-input, #urlbar-scheme)
+        {
+            opacity: 0 !important;
+        }
+
+        #page-action-buttons
+        {
+            display: none !important;
+        }
     }
 
     /* Fewer buttons in a quick-look window, leaving more room to drag: no sidebar,
        VPN or account buttons */
     #nav-bar :is(#sidebar-button, #ipprotection-button, #fxa-toolbar-menu-button)
+    {
+        display: none !important;
+    }
+}
+
+/* No home, extensions or main menu button either (the main window keeps them) */
+:root[littlefox] #nav-bar :is(#home-button, #unified-extensions-button, #PanelUI-button)
+{
+    display: none !important;
+}
+
+/* The site's name, over the full address (hidden unless the bar is at rest, above) */
+.littlefox-site
+{
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    display: flex;
+    align-items: center;
+    width: max-content;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Only the close button. Double-clicking an empty part of the toolbar still maximises the
+   window, and clicking it on the taskbar minimises it. (Windows only: on a Mac the
+   system draws the three buttons as one, so they can't be taken out one by one.) */
+@media (-moz-platform: windows)
+{
+    :root[littlefox] :is(.titlebar-min, .titlebar-max, .titlebar-restore)
     {
         display: none !important;
     }
@@ -78,7 +192,7 @@
     display: none !important;
 }
 
-/* The "Open in Firefox" button: a labelled pill, like Little Arc's */
+/* The "Open in Firefox" button: labelled, like Little Arc's */
 #littlefox-move-button
 {
     list-style-image: url("dia_icons/square-arrow-out-up-right.svg") !important;
@@ -89,7 +203,7 @@
     height: 28px !important;
     padding: 0 10px 0 12px !important;
     margin-inline: 6px !important;
-    border-radius: 14px !important;
+    border-radius: var(--dia-radius) !important;
     background-color: color-mix(in srgb, currentColor 10%, transparent) !important;
     transition: background-color 120ms ease !important;
 
@@ -132,9 +246,12 @@
 /* On a Mac the window buttons are at the left end, so the gap goes on their right */
 @media (-moz-platform: macos)
 {
-    :root[littlefox] #nav-bar > .titlebar-buttonbox-container
+    :root[littlefox] #navigator-toolbox:not(:has(.tabbrowser-tab:not([hidden]) ~ .tabbrowser-tab:not([hidden])))
     {
-        margin-inline-start: 0px !important;
-        margin-inline-end: var(--littlefox-buttons-gap) !important;
+        #nav-bar > .titlebar-buttonbox-container
+        {
+            margin-inline-start: 0px !important;
+            margin-inline-end: var(--littlefox-buttons-gap) !important;
+        }
     }
 }

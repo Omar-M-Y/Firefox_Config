@@ -150,7 +150,7 @@ SOFTWARE.
       @media (-moz-platform: windows) {
         window, html, body {
           /* Share same radius as macOS for the sake of simplicity later */
-          border-radius: 9px !important;
+          border-radius: var(--dia-radius, 10px) !important;
           background: transparent !important;
         }
       }
@@ -210,7 +210,7 @@ SOFTWARE.
       & > button {
         opacity: 0 !important;
         top: 0 !important;
-        border-radius: 50% !important;
+        border-radius: var(--dia-radius, 10px) !important;
         transition: opacity 0.3s ease, top 0.3s ease, background-color 0.2s ease, box-shadow 0.2s ease !important;
         backdrop-filter: var(--natsumi-material-backdrop) !important;
         background-color: var(--natsumi-material-background) !important;
@@ -239,7 +239,7 @@ SOFTWARE.
             width: 32px;
             height: 32px;
             position: absolute;
-            border-radius: 50%;
+            border-radius: var(--dia-radius, 10px);
             left: 2px;
             top: 2px;
             background-image: inherit;
@@ -280,7 +280,7 @@ SOFTWARE.
         transform: translateX(-50%) !important;
 
         .start-controls, .center-controls, .end-controls {
-          border-radius: 18px !important;
+          border-radius: var(--dia-radius, 10px) !important;
           background-color: var(--natsumi-material-background) !important;
           border: var(--natsumi-material-border) !important;
           backdrop-filter: var(--natsumi-material-backdrop) !important;
@@ -289,7 +289,7 @@ SOFTWARE.
 
           @media not -moz-pref("dia.natsumi-classic-buttons") {
             padding: 2px !important;
-            border-radius: 20px !important;
+            border-radius: var(--dia-radius, 10px) !important;
             gap: 4px !important;
           }
         }
@@ -302,7 +302,7 @@ SOFTWARE.
 
         @media -moz-pref("dia.natsumi-classic-buttons") {
           #seekBackward, #audio {
-            border-radius: 16px 4px 4px 16px !important;
+            border-radius: var(--dia-radius, 10px) 4px 4px var(--dia-radius, 10px) !important;
           }
 
           #playpause, #closed-caption {
@@ -310,7 +310,7 @@ SOFTWARE.
           }
 
           #seekForward, #fullscreen {
-            border-radius: 4px 16px 16px 4px !important;
+            border-radius: 4px var(--dia-radius, 10px) var(--dia-radius, 10px) 4px !important;
           }
         }
 
@@ -436,7 +436,7 @@ SOFTWARE.
           transition: background-color 0.2s ease, box-shadow 0.2s ease !important;
           -moz-context-properties: fill;
           fill: light-dark(black, white) !important;
-          border-radius: 6px !important;
+          border-radius: var(--dia-radius, 10px) !important;
           opacity: 1 !important;
 
           &[disabled] {
@@ -466,7 +466,7 @@ SOFTWARE.
           }
 
           @media not -moz-pref("dia.natsumi-classic-buttons") {
-            border-radius: 50% !important;
+            border-radius: var(--dia-radius, 10px) !important;
             background-color: var(--natsumi-sdl2-haze-button-idle-color) !important;
             box-shadow: var(--natsumi-sdl2-haze-button-idle-shadow);
 
@@ -507,7 +507,7 @@ SOFTWARE.
         }
 
         @media -moz-pref("dia.pip.legacy-style") {
-          border-radius: 18px !important;
+          border-radius: var(--dia-radius, 10px) !important;
           background-color: var(--natsumi-material-background) !important;
           border: var(--natsumi-material-border) !important;
           backdrop-filter: var(--natsumi-material-backdrop) !important;

@@ -15,7 +15,7 @@
 {
     :root
     {
-        --dia-menu-glass-opacity: 62%;
+        --dia-menu-glass-opacity: 70%; /* the same as the command bar */
     }
 
     /* Not the lists of choices on web pages: those use the page's own colours */

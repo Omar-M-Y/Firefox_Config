@@ -84,6 +84,11 @@
       yes("searchMode" in gURLBar, "gURLBar.searchMode is missing");
       fn(gURLBar, "startQuery");
     }],
+    ["Command bar: tiles", "command_bar_tiles.uc.js", () => {
+      provider("UrlbarProviderTopSites");
+      yes(window.__diaCommandBarTiles, "the script stopped early");
+      yes(document.querySelector("#urlbar .urlbarView-results"), "the address bar's list has changed");
+    }],
     ["Address bar scrolling", "urlbar_scroll_tabs.uc.js", () => fn(gBrowser.tabContainer, "advanceSelectedTab")],
     ["Spaces", "dia_spaces.uc.js", () => {
       exists("dia-spaces", "dia-move-to-space");
@@ -215,18 +220,18 @@
   const CSS = `
     #dia-check { position: fixed; inset: auto 20px 20px auto; z-index: 2147483000; box-sizing: border-box;
       width: 340px; max-height: 70vh; display: flex; flex-direction: column; gap: 10px; padding: 16px;
-      border-radius: 16px; background: rgb(38 38 43); color: rgb(251 251 254); font: menu; font-size: 13px;
+      border-radius: 10px; background: rgb(38 38 43); color: rgb(251 251 254); font: menu; font-size: 13px;
       box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 12px 32px rgb(0 0 0 / 0.4);
       animation: dia-check-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1); }
-    #dia-check.small { width: auto; padding: 11px 18px; border-radius: 999px; }
+    #dia-check.small { width: auto; padding: 11px 18px; border-radius: 10px; }
     #dia-check b { font-size: 14px; font-weight: 650; }
     #dia-check.small b { font-size: 13px; }
     #dia-check p { margin: 0; opacity: 0.72; line-height: 1.4; }
     #dia-check ul { margin: 0; padding: 0; list-style: none; overflow: auto; }
-    #dia-check li { padding: 5px 10px; border-radius: 8px; }
+    #dia-check li { padding: 5px 10px; border-radius: 10px; }
     #dia-check li:nth-child(odd) { background: rgb(255 255 255 / 0.05); }
     #dia-check div { display: flex; justify-content: flex-end; gap: 8px; }
-    #dia-check button { appearance: none; margin: 0; padding: 7px 14px; border: none; border-radius: 999px;
+    #dia-check button { appearance: none; margin: 0; padding: 7px 14px; border: none; border-radius: 10px;
       background: rgb(255 255 255 / 0.1); color: inherit; font: inherit; font-weight: 600; }
     #dia-check button.main { background: rgb(200 204 212); color: rgb(21 20 26); }
     #dia-check button:hover { filter: brightness(1.15); }

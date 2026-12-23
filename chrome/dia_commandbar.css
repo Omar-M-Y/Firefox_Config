@@ -142,7 +142,7 @@
 {
     margin: 0 !important;
     padding: 3px 9px;
-    border-radius: 999px;
+    border-radius: var(--dia-radius);
     font-size: 11.5px;
     opacity: 0.75;
     background-color: color-mix(in srgb, currentColor 9%, transparent);
@@ -200,7 +200,7 @@
     {
         margin-inline-start: auto;
         padding: 2px 8px;
-        border-radius: 6px;
+        border-radius: var(--dia-radius);
         flex-shrink: 0;
         font-size: 11.5px;
         opacity: 0.75;
@@ -265,4 +265,95 @@
 
     .urlbarView-dynamic-diaCommand-hint,
     .urlbarView-dynamic-diaCommand-shortcut { display: none; }
+}
+
+/* ---------- Tiles (JS/command_bar_tiles.uc.js) ----------
+   The sites you use most, in a row at the top of the empty command bar's list. Hidden in
+   the normal address bar, once you type, and while a scope is chosen.
+   --dia-tile-size   the square behind each icon */
+:root
+{
+    --dia-tile-size: 46px;
+}
+
+#dia-cb-tiles
+{
+    display: none;
+    position: relative;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 2px;
+    padding: 10px 8px 8px;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+
+    #urlbar[commandbar][dia-empty][dia-tiles]:not([searchmode]) &
+    {
+        display: grid;
+    }
+}
+
+.dia-cb-tile
+{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px 7px;
+    border-radius: var(--dia-radius);
+    cursor: default;
+    transition: background-color 120ms ease;
+
+    &:is(:hover, [selected])
+    {
+        background-color: color-mix(in srgb, currentColor 9%, transparent);
+
+        > .dia-cb-tile-icon
+        {
+            background-color: color-mix(in srgb, currentColor 16%, transparent);
+        }
+    }
+
+    &[selected]
+    {
+        outline: 1.5px solid color-mix(in srgb, currentColor 45%, transparent);
+        outline-offset: -1.5px;
+    }
+
+    &:hover:active
+    {
+        background-color: color-mix(in srgb, currentColor 15%, transparent);
+    }
+}
+
+.dia-cb-tile-icon
+{
+    display: grid;
+    place-items: center;
+    width: var(--dia-tile-size);
+    height: var(--dia-tile-size);
+    border-radius: var(--dia-radius);
+    background-color: color-mix(in srgb, currentColor 9%, transparent);
+    transition: background-color 120ms ease;
+
+    /* behind an icon as dark (or light) as the bar itself */
+    &[backing="light"] { background-color: rgb(236 236 240) !important; }
+    &[backing="dark"] { background-color: rgb(44 44 50) !important; }
+
+    > img
+    {
+        width: 22px;
+        height: 22px;
+        object-fit: contain;
+        -moz-context-properties: fill;
+        fill: currentColor;
+    }
+}
+
+.dia-cb-tile-name
+{
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    opacity: 0.8;
 }

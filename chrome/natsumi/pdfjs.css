@@ -37,7 +37,8 @@ html[mozdisallowselectionprint] *
     --natsumi-button-active-color: var(--natsumi-colors-secondary);
     --natsumi-sdl2-button-active-color: light-dark(color-mix(in srgb, var(--natsumi-colors-primary) 70%, black), color-mix(in srgb, var(--natsumi-primary-color) 70%, white));
     --natsumi-sdl2-haze-button-idle-color: color-mix(in srgb, var(--natsumi-sdl2-haze-button-context-color, white) 50%, transparent);
-    --natsumi-sdl2-haze-button-idle-shadow: inset 0 0 2px rgba(0, 0, 0, 0.1), 0 0 2px rgba(0, 0, 0, 0.3);
+    /* no outline round each button: the group they sit in has one */
+    --natsumi-sdl2-haze-button-idle-shadow: none;
     --natsumi-sdl2-haze-button-hover-color: rgba(0, 0, 0, 0.1);
     --natsumi-sdl2-haze-button-active-color: var(--natsumi-primary-color);
 
@@ -50,7 +51,6 @@ html[mozdisallowselectionprint] *
         --natsumi-button-hover-color: rgba(255, 255, 255, 0.1);
         --natsumi-button-active-color: color-mix(in srgb, var(--natsumi-primary-color) 70%, black);
         --natsumi-sdl2-haze-button-idle-color: color-mix(in srgb, var(--natsumi-sdl2-haze-button-context-color, rgba(255, 255, 255, 0.25)) 40%, transparent);
-        --natsumi-sdl2-haze-button-idle-shadow: inset 0 0 2px rgba(255, 255, 255, 0.2), 0 0 2px rgba(0, 0, 0, 0.3);
         --natsumi-sdl2-haze-button-hover-color: rgba(255, 255, 255, 0.2) !important;
         --natsumi-sdl2-haze-button-active-color: var(--natsumi-sdl2-button-active-color);
     }
@@ -118,6 +118,19 @@ SOFTWARE.
         }
       }
 
+      /* Changed from Natsumi: Firefox's purple accent (current page, sliders, main buttons,
+         focus rings, icons) in silver, the same shades as the Settings page */
+      @media not (forced-colors) {
+        --color-accent-primary: light-dark(#5c606b, #c8ccd4) !important;
+        --color-accent-primary-hover: light-dark(#4b4f59, #d8dbe1) !important;
+        --color-accent-primary-active: light-dark(#3b3e47, #e6e8ec) !important;
+        --color-accent-primary-selected: light-dark(#5c606b, #c8ccd4) !important;
+        --button-text-color-primary: light-dark(#ffffff, #1b1b1e) !important;
+        --focus-outline-color: light-dark(#5c606b, #c8ccd4) !important;
+        --link-color: light-dark(#4b4f59, #c8ccd4) !important;
+        --toolbarbutton-icon-fill: light-dark(#4b4f59, #ececef) !important;
+      }
+
       --natsumi-colors-border: color-mix(in srgb, var(--natsumi-colors-secondary) 80%, black 20%);
 
       body {
@@ -156,7 +169,7 @@ SOFTWARE.
         #viewsManagerToggleButton, #sidebarToggleButton {
           appearance: none !important;
           position: absolute !important;
-          border-radius: 50% !important;
+          border-radius: var(--dia-radius, 10px) !important;
           left: -46px !important;
           background: var(--natsumi-material-background) !important;
           backdrop-filter: var(--natsumi-material-backdrop);
@@ -172,7 +185,7 @@ SOFTWARE.
             width: 32px !important;
             height: 32px !important;
             position: absolute;
-            border-radius: 50%;
+            border-radius: var(--dia-radius, 10px);
             z-index: 0;
             transition: background-color 0.2s ease, box-shadow 0.2s ease;
           }
@@ -221,7 +234,7 @@ SOFTWARE.
 
       #toolbarViewerLeft, #toolbarViewerMiddle, #toolbarViewerRight {
         @media -moz-pref("dia.natsumi-classic-buttons") {
-          border-radius: 18px;
+          border-radius: var(--dia-radius, 10px);
           border: 2px solid transparent;
 
           &::before {
@@ -230,7 +243,7 @@ SOFTWARE.
             height: 32px;
             background: red;
             position: absolute;
-            border-radius: 18px;
+            border-radius: var(--dia-radius, 10px);
             margin-left: -2px;
             background: var(--natsumi-material-background) !important;
             box-shadow: var(--natsumi-material-shadow) !important;
@@ -240,15 +253,15 @@ SOFTWARE.
           }
 
           .toolbarButtonWithContainer:first-of-type button, #zoomOutButton, #viewFindButton, &:has(#viewFindButton.hidden) #previous {
-            border-start-start-radius: 50% !important;
-            border-end-start-radius: 50% !important;
+            border-start-start-radius: var(--dia-radius, 10px) !important;
+            border-end-start-radius: var(--dia-radius, 10px) !important;
           }
 
           #scaleSelect {
             background: transparent !important;
             border-radius: 4px !important;
-            border-start-end-radius: 16px !important;
-            border-end-end-radius: 16px !important;
+            border-start-end-radius: var(--dia-radius, 10px) !important;
+            border-end-end-radius: var(--dia-radius, 10px) !important;
             transition: background-color 0.2s ease;
 
             &:hover {
@@ -272,7 +285,7 @@ SOFTWARE.
             height: 36px;
             background: red;
             position: absolute;
-            border-radius: 22px;
+            border-radius: var(--dia-radius, 10px);
             margin-left: -4px;
             background: var(--natsumi-material-background) !important;
             box-shadow: var(--natsumi-material-shadow) !important;
@@ -286,7 +299,7 @@ SOFTWARE.
           }
 
           & > button, .toolbarHorizontalGroup > button, .toolbarButtonWithContainer > button {
-            border-radius: 50% !important;
+            border-radius: var(--dia-radius, 10px) !important;
             box-shadow: var(--natsumi-sdl2-haze-button-idle-shadow);
           }
 
@@ -302,7 +315,7 @@ SOFTWARE.
 
           #scaleSelect {
             background: var(--natsumi-sdl2-haze-button-idle-color) !important;
-            border-radius: 16px !important;
+            border-radius: var(--dia-radius, 10px) !important;
             box-shadow: var(--natsumi-sdl2-haze-button-idle-shadow);
             transition: background-color 0.2s ease;
 
@@ -314,7 +327,7 @@ SOFTWARE.
           #pageNumber {
             border-color: transparent !important;
             background-color: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1)) !important;
-            border-radius: 6px !important;
+            border-radius: var(--dia-radius, 10px) !important;
 
             &:focus {
               border-color: var(--natsumi-primary-color) !important;
@@ -329,8 +342,8 @@ SOFTWARE.
 
       #toolbarViewerLeft, #toolbarViewerMiddle {
         .toolbarButtonWithContainer:last-of-type button {
-          border-start-end-radius: 50% !important;
-          border-end-end-radius: 50% !important;
+          border-start-end-radius: var(--dia-radius, 10px) !important;
+          border-end-end-radius: var(--dia-radius, 10px) !important;
         }
       }
 
@@ -347,8 +360,8 @@ SOFTWARE.
       }
 
       #secondaryToolbarToggleButton {
-        border-start-end-radius: 50% !important;
-        border-end-end-radius: 50% !important;
+        border-start-end-radius: var(--dia-radius, 10px) !important;
+        border-end-end-radius: var(--dia-radius, 10px) !important;
       }
 
       #numPages {
@@ -396,7 +409,7 @@ SOFTWARE.
       }
 
       .toolbarButton {
-        border-radius: 6px !important;
+        border-radius: var(--dia-radius, 10px) !important;
         transition: background-color 0.2s ease, box-shadow 0.2s ease;
 
         @media not -moz-pref("dia.natsumi-classic-buttons") {
@@ -429,6 +442,40 @@ SOFTWARE.
           @media (prefers-color-scheme: dark) {
             stroke: white;
           }
+        }
+      }
+
+      /* Changed from Natsumi: a selected button has a light fill, so its icon and text are
+         dark (they stayed white in dark mode and couldn't be seen) */
+      #toolbarContainer .toolbarButton:is(.toggled, :active, [aria-expanded="true"]:is(#viewsManagerToggleButton, #sidebarToggleButton)) {
+        color: #1b1b1e !important;
+        box-shadow: none;
+
+        &::before {
+          background-color: #1b1b1e !important;
+          stroke: #1b1b1e !important;
+          opacity: 1 !important;
+        }
+      }
+
+      /* Changed from Natsumi: the zoom box and the sidebar's buttons have a fill only, like
+         the other buttons, not an outline of their own */
+      #scaleSelectContainer {
+        border: none !important;
+        border-radius: var(--dia-radius, 10px) !important;
+      }
+
+      /* The outline and other lists read from the left (the toolbar's "right" got in here) */
+      #viewsManager {
+        text-align: start !important;
+      }
+
+      #viewsManager .viewsManagerButton {
+        border-color: transparent !important;
+        border-radius: var(--dia-radius, 10px) !important;
+
+        &:not(:hover, :active) {
+          background-color: var(--natsumi-sdl2-haze-button-idle-color) !important;
         }
       }
 
@@ -483,7 +530,7 @@ SOFTWARE.
         backdrop-filter: var(--natsumi-material-backdrop);
         box-shadow: var(--natsumi-material-shadow) !important;
         border: var(--natsumi-material-border) !important;
-        border-radius: 10px !important;
+        border-radius: var(--dia-radius, 10px) !important;
         opacity: 0;
 
         #viewsManagerHeader {
@@ -541,7 +588,7 @@ SOFTWARE.
         backdrop-filter: var(--natsumi-material-backdrop);
         box-shadow: var(--natsumi-material-shadow) !important;
         border: var(--natsumi-material-border) !important;
-        border-radius: 10px !important;
+        border-radius: var(--dia-radius, 10px) !important;
         top: 44px !important;
         right: 0 !important;
         padding: 4px !important;
@@ -609,7 +656,7 @@ SOFTWARE.
 
       /* Document properties */
       #documentPropertiesDialog {
-        border-radius: 10px !important;
+        border-radius: var(--dia-radius, 10px) !important;
         border: var(--natsumi-material-border-thin) !important;
         background: var(--natsumi-material-background) !important;
         backdrop-filter: var(--natsumi-material-backdrop);

@@ -116,16 +116,17 @@
   }
 
   // ---------- Each side's toolbar takes its own page's colour ----------
-  // The colour along the top edge of the page (the most common one, so a logo doesn't
+  // The colour along the top edge of what's on screen (the most common one, so a logo doesn't
   // throw it off), with black or white text, whichever reads better on it.
   async function sample(browser) {
     const wg = browser.browsingContext?.currentWindowGlobal;
     if (!wg) return null;
-    const width = Math.max(1, Math.min(browser.clientWidth || 800, 1600));
-    const bmp = await wg.drawSnapshot(new DOMRect(0, 0, width, 6), 0.25, "white");
+    // null: the part you can see. (A given area counts from the top of the whole page,
+    // so it would keep the colour of a banner you've scrolled past.)
+    const bmp = await wg.drawSnapshot(null, 0.25, "white");
     const canvas = document.createElementNS(XHTML, "canvas");
     canvas.width = bmp.width;
-    canvas.height = bmp.height;
+    canvas.height = Math.min(2, bmp.height); // the top 8px
     const ctx = canvas.getContext("2d");
     ctx.drawImage(bmp, 0, 0);
     bmp.close?.();
@@ -166,7 +167,26 @@
       for (const panel of panels.querySelectorAll(".split-view-panel.split-view-panel-active")) tint(panel);
     }, delay);
   }
-  // Pages change colour as they load, scroll or switch theme: check again every few
+  // Scrolling: check while it moves, and once more when it has settled
+  const inSplit = () => document.documentElement.hasAttribute("dia-split");
+  let scrollTimer = 0, settleTimer = 0;
+  function scrolled() {
+    if (!inSplit()) return;
+    scrollTimer ||= setTimeout(() => {
+      scrollTimer = 0;
+      tintSoon(0);
+    }, 200);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => tintSoon(0), 600);
+  }
+  panels.addEventListener("wheel", scrolled, { capture: true, passive: true });
+  panels.addEventListener("keyup", scrolled, true);
+  panels.addEventListener("mouseup", scrolled, true); // dragging the scroll bar
+  // Adaptive Tab Bar Colour has just recoloured the window: the page's top has changed
+  const themeChanged = () => { if (inSplit()) tintSoon(50); };
+  Services.obs.addObserver(themeChanged, "lightweight-theme-styling-update");
+  window.addEventListener("unload", () => Services.obs.removeObserver(themeChanged, "lightweight-theme-styling-update"), { once: true });
+  // Pages also change colour as they load or switch theme: check again every few
   // seconds while you're in a split
   setInterval(() => {
     if (document.documentElement.hasAttribute("dia-split") && !document.hidden) tintSoon(0);

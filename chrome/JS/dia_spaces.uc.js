@@ -9,6 +9,8 @@
 //                   change its colour or delete it.
 //                 - New tabs open in the space you're in; links open in their tab's
 //                   space. Right-click a tab > "Move to space" to move it.
+//                 - Firefox's container menus only offer your spaces ("Open link in space"),
+//                   and go to the one you pick.
 //                 - Pinned tabs are shared by every space (Firefox can't hide them).
 //                 - Opening a tab from another space (command bar search, Ctrl+Shift+T)
 //                   switches to that space.
@@ -75,6 +77,9 @@
   // showing and moving between its sides doesn't jump between spaces
   const ownSpace = tab => (spaceById(tab.userContextId) ? tab.userContextId : HOME);
   const spaceOf = tab => (tab.pinned ? null : ownSpace(tab.splitview?.tabs?.[0] ?? tab));
+  // In a container that isn't a space (opened before the menus were limited to spaces,
+  // or by an extension): it shows in Home, but with separate logins
+  const isStray = tab => !!tab.userContextId && !spaceById(tab.userContextId);
 
   // ---------- Showing one space ----------
 
@@ -136,6 +141,7 @@
   // undo close) keep their own container, and Spaces' own moves (exactTab) keep the
   // container they ask for, Home included.
   let exact = false;
+  let chosen = false; // a space was just picked from a menu (see "Firefox's container menus")
   const exactTab = (uri, params) => {
     exact = true;
     try {
@@ -146,6 +152,13 @@
   };
   const addTab = gBrowser.addTab;
   gBrowser.addTab = function (uri, params = {}) {
+    if (chosen) {
+      const tab = addTab.call(this, uri, params);
+      setTimeout(() => {
+        if (tab.isConnected && !tab.closing) gBrowser.selectedTab = tab; // and so to its space
+      }, 0);
+      return tab;
+    }
     if (
       !exact &&
       active != HOME &&
@@ -157,6 +170,73 @@
     }
     return addTab.call(this, uri, params);
   };
+
+  // ---------- Firefox's container menus ----------
+  // Right-click a link or bookmark, the + button's menu, File > New ...: Firefox lists
+  // every container there, also ones that aren't spaces, whose tabs then sat in Home
+  // with logins of their own. Only spaces are offered now, and "no container" is Home.
+  // (The tab menu's own version is hidden in dia_spaces.css: "Move to space" does that.)
+
+  function onlySpaces(items) {
+    for (const item of items) {
+      const space = spaceById(Number(item.getAttribute("data-usercontextid")));
+      if (!space) {
+        item.remove();
+        continue;
+      }
+      item.setAttribute("dia-space-item", "true");
+      if (space.id == HOME) {
+        item.removeAttribute("data-l10n-id");
+        if (item.localName == "panel-item") item.textContent = space.name;
+        else item.setAttribute("label", space.name);
+      }
+    }
+  }
+
+  const createMenu = window.createUserContextMenu;
+  if (typeof createMenu == "function") {
+    window.createUserContextMenu = function (event, options = {}) {
+      const result = createMenu.call(this, event, {
+        ...options,
+        // lists without a "current" container leave Home out
+        showDefaultTab: options.showDefaultTab || !("excludeUserContextId" in options),
+        showAddContainer: false, // new ones are made with the + next to the dots
+        showManageContainers: false,
+      });
+      const target = options.target || event.target;
+      onlySpaces([...target.querySelectorAll("[data-usercontextid]")]);
+      for (const line of target.querySelectorAll("menuseparator, hr")) line.remove();
+      return result;
+    };
+  }
+
+  // The same list in the "all tabs" panel
+  document.addEventListener("ViewShowing", event => {
+    if (event.target.id == "allTabsMenu-containerTabsView") {
+      onlySpaces([...event.target.querySelectorAll("[data-usercontextid]")]);
+    }
+  });
+
+  // Picking one: open exactly there, Home included, and go to it
+  window.addEventListener("command", event => {
+    // (some of these menus go through a <command>, with the item in sourceEvent)
+    const item = [event.target, event.sourceEvent?.target].find(el => el?.closest?.("[dia-space-item]"));
+    if (!item) return;
+    chosen = true;
+    setTimeout(() => (chosen = false), 0);
+  }, true);
+
+  for (const [popupId, label] of [
+    ["context-openlinkinusercontext-popup", "Open link in space"],
+    ["placesContext_open_newcontainertab_popup", "Open in space"],
+    ["menu_newUserContextPopup", "New tab in space"],
+  ]) {
+    const popupMenu = document.getElementById(popupId)?.closest("menu");
+    if (!popupMenu) continue;
+    popupMenu.removeAttribute("data-l10n-id");
+    popupMenu.removeAttribute("accesskey");
+    popupMenu.setAttribute("label", label);
+  }
 
   // ---------- Keeping tabs in their space ----------
 
@@ -412,7 +492,7 @@
   function moveTabs(tabs, id) {
     let last = null;
     for (const tab of tabs) {
-      if (tab.pinned || spaceOf(tab) == id) continue;
+      if (tab.pinned || (spaceOf(tab) == id && !isStray(tab))) continue;
       const browser = tab.linkedBrowser;
       const moved = exactTab(browser.currentURI.spec, {
         userContextId: id,
@@ -448,12 +528,12 @@
     tabMenu.addEventListener("popupshowing", event => {
       if (event.target != tabMenu) return;
       menuTab = TabContextMenu.contextTab;
-      moveMenu.hidden = !menuTab || menuTab.pinned || spaces.length < 2;
+      moveMenu.hidden = !menuTab || menuTab.pinned || (spaces.length < 2 && !isStray(menuTab));
       if (moveMenu.hidden) return;
       const here = spaceOf(menuTab);
       movePopup.replaceChildren();
       for (const space of spaces) {
-        if (space.id == here) continue;
+        if (space.id == here && !isStray(menuTab)) continue;
         menuItem(space.name, () => {
           moveTabs(menuTab.multiselected ? gBrowser.selectedTabs : [menuTab], space.id);
         }, movePopup).classList.add("dia-space-colour");

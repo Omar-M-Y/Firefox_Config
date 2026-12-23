@@ -15,7 +15,7 @@
     --panel-text-color: var(--dia-ctrltab-text) !important;
     --panel-color: var(--panel-text-color) !important;
     --panel-border-color: color-mix(in srgb, currentColor 12%, transparent) !important;
-    --panel-border-radius: 20px !important;
+    --panel-border-radius: var(--dia-radius) !important;
     --panel-padding: 10px !important;
     font-weight: normal !important;
 }
@@ -54,7 +54,7 @@
     margin: 0 !important;
     padding: 8px 8px 0 !important;
     border: none !important;
-    border-radius: 13px !important;
+    border-radius: var(--dia-radius) !important;
     opacity: 0.72;
     transition: background-color 120ms ease, opacity 120ms ease;
 }
@@ -63,7 +63,7 @@
 {
     grid-column: 1 / -1;
     margin: 0 !important;
-    border-radius: 8px;
+    border-radius: var(--dia-radius);
     overflow: clip;
     box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent) !important;
     color: inherit !important;

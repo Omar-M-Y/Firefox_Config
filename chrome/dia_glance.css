@@ -11,7 +11,7 @@
     --dia-glance-width: min(1100px, 88%);
     --dia-glance-height: 90%;
     --dia-glance-dim: 0.35;
-    --dia-glance-radius: 12px;
+    --dia-glance-radius: var(--dia-radius);
     --dia-glance-anim-time: 180ms;
 }
 
@@ -82,7 +82,7 @@
     height: 32px;
     padding: 8px;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--dia-radius);
     background-color: var(--toolbar-background-color);
     color: var(--toolbar-text-color);
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);

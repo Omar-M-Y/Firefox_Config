@@ -12,7 +12,7 @@
     /* Border width round the page (0px turns the frame off). */
     --dia-frame-gap: 5px;
     /* Roundness of the card's corners. */
-    --dia-frame-radius: 14px;
+    --dia-frame-radius: var(--dia-radius);
 
     --dia-frame-color: color-mix(in srgb,
                                  var(--lwt-accent-color, var(--toolbox-background-color, rgb(28 27 34))),
@@ -180,4 +180,57 @@
 #urlbar[popover-open]:not([commandbar]) > .urlbar-background
 {
     inset-block-start: calc(-1 * var(--dia-urlbar-open-rise)) !important;
+}
+
+/* ==================== Window buttons ====================
+   Minimise, maximise and close get a rounded highlight instead of Windows' square one, in
+   normal and mini windows. Only the highlight is smaller and rounded: the whole button
+   still takes clicks, so the very corner of the screen still closes a maximised window.
+   (Not on a Mac, or in Windows' high contrast themes.)
+   --dia-window-button-radius   roundness of the highlight */
+:root
+{
+    --dia-window-button-radius: var(--dia-radius);
+}
+
+@media (-moz-platform: windows) and (not (prefers-contrast))
+{
+    .titlebar-button
+    {
+        position: relative !important;
+        z-index: 0 !important; /* keeps the highlight behind its own symbol */
+        background-color: transparent !important;
+
+        &::after
+        {
+            content: "";
+            position: absolute;
+            inset: 2px 4px;
+            z-index: -1;
+            border-radius: var(--dia-window-button-radius);
+            pointer-events: none;
+            transition: background-color 120ms ease;
+        }
+
+        &:hover::after
+        {
+            background-color: color-mix(in srgb, currentColor 14%, transparent);
+        }
+
+        &:hover:active::after
+        {
+            background-color: color-mix(in srgb, currentColor 22%, transparent);
+        }
+
+        /* close: Windows' own reds */
+        &.titlebar-close:hover::after
+        {
+            background-color: hsl(355 86% 49%);
+        }
+
+        &.titlebar-close:hover:active::after
+        {
+            background-color: hsl(355 82% 69%);
+        }
+    }
 }

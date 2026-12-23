@@ -5,6 +5,8 @@
 //                 in other apps open in one too. The button at the right of its toolbar
 //                 ("Open in Firefox", or Ctrl+O / Cmd+O) moves the page into your main
 //                 window as a tab; Esc closes the mini window.
+//                 Its address bar shows only the site ("example.com") and opens out to the
+//                 full address when you hover over it or click it.
 //                 Styled by dia_littlefox.css. Delete this file to turn it all off.
 // ==/UserScript==
 
@@ -97,6 +99,68 @@
     }
   }
 
+  // The address bar at rest shows only the site, just wide enough for it. The name is
+  // laid over the real address, which is still there underneath; dia_littlefox.css
+  // decides when to show which. Pages without a site (about:...) show their address.
+  function addSiteName() {
+    const urlbar = document.getElementById("urlbar");
+    const box = urlbar?.querySelector(".urlbar-input-box");
+    const container = document.getElementById("urlbar-container");
+    if (!box || !container) {
+      return;
+    }
+    const label = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
+    label.className = "littlefox-site";
+    label.setAttribute("aria-hidden", "true"); // screen readers have the full address
+    box.append(label);
+
+    const measure = () => {
+      if (!urlbar.hasAttribute("littlefox-site")) {
+        return;
+      }
+      // what comes before the address (the shield, or a "Not Secure" label) + the name
+      const before = box.getBoundingClientRect().left - urlbar.getBoundingClientRect().left;
+      // The shield is invisible at rest unless it's a warning: then the same space goes
+      // after the name, so that the name is what's centred
+      const warning = document.querySelector("#trust-icon-container:is(.insecure, .breached, .warning)");
+      const after = warning ? 14 : before;
+      const width = Math.ceil(before + label.getBoundingClientRect().width + after);
+      // A name too long to fit would lose its end, the part that says whose site it is:
+      // leave those to Firefox's own address, which scrolls to it
+      const style = getComputedStyle(document.documentElement);
+      const size = name => parseFloat(style.getPropertyValue(name));
+      const widest = Math.min(size("--littlefox-urlbar-width"), innerWidth - size("--littlefox-taken"));
+      if (width > widest) {
+        urlbar.removeAttribute("littlefox-site");
+        return;
+      }
+      container.style.setProperty("--littlefox-site-width", `${width}px`);
+    };
+    const update = () => {
+      const uri = gBrowser.currentURI;
+      const host = /^https?$/.test(uri?.scheme) ? uri.displayHost.replace(/^www\./, "") : "";
+      label.textContent = host;
+      urlbar.toggleAttribute("littlefox-site", !!host);
+      measure();
+    };
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(label);
+    for (const id of ["trust-icon-container", "identity-box"]) {
+      const el = document.getElementById(id);
+      if (el) {
+        sizes.observe(el);
+      }
+    }
+    const listener = { onLocationChange: update, onSecurityChange: update };
+    gBrowser.addProgressListener(listener);
+    window.addEventListener("resize", update); // a name may fit now, or not any more
+    window.addEventListener("unload", () => {
+      sizes.disconnect();
+      gBrowser.removeProgressListener(listener);
+    }, { once: true });
+    update();
+  }
+
   // Command for the command bar (command_bar_commands.uc.js)
   (window.diaCommands ??= []).push(() => [{
     id: "little-firefox",
@@ -158,6 +222,11 @@
       } catch (e) {
         console.error("[Little Firefox] couldn't add the move button:", e);
       }
+      try {
+        addSiteName();
+      } catch (e) {
+        console.error("[Little Firefox] couldn't shorten the address:", e);
+      }
     }
 
     // Links from other apps arrive through this window's browserDOMWindow.openURI
@@ -202,8 +271,10 @@
     }
 
     if (IS_MINI) {
-      // Opened empty: ready for typing straight away.
-      if (gBrowser.currentURI?.spec === "about:blank") {
+      // Opened empty: ready for typing straight away. (A link that's still loading also
+      // says about:blank here, so go by what the window was opened with.)
+      const openedWith = window.arguments?.[0];
+      if ((!openedWith || openedWith === "about:blank") && gBrowser.currentURI?.spec === "about:blank") {
         gURLBar.select();
       }
     }

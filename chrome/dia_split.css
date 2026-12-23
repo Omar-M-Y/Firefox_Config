@@ -34,7 +34,7 @@
 #tabbrowser-tabpanels[splitview] > .split-view-panel.split-view-panel-active
 {
     position: relative;
-    border-radius: var(--border-radius-medium) !important;
+    border-radius: var(--dia-radius) !important;
     overflow: clip !important;
     /* the colour of its own page (JS/split_titlebars.uc.js), until that's known the
        toolbar colour */
@@ -44,7 +44,7 @@
     > .browserContainer
     {
         margin-top: var(--dia-pane-bar-height) !important;
-        border-radius: 0 0 var(--border-radius-medium) var(--border-radius-medium) !important;
+        border-radius: 0 0 var(--dia-radius) var(--dia-radius) !important;
         border-color: transparent !important;
         outline: none !important;
         box-shadow: none !important;
@@ -62,7 +62,7 @@
 #tabbrowser-tabpanels[splitview] > .split-view-panel.deck-selected::after
 {
     outline: 1.5px solid color-mix(in srgb, var(--toolbar-color, currentColor) 22%, transparent) !important;
-    border-radius: var(--border-radius-medium) !important;
+    border-radius: var(--dia-radius) !important;
 }
 
 /* ---------- The toolbar ---------- */
@@ -114,7 +114,7 @@
     display: flex;
     align-items: center;
     padding-inline: 8px;
-    border-radius: 8px;
+    border-radius: var(--dia-radius);
     white-space: nowrap;
     overflow: hidden;
     transition: background-color 120ms ease;
@@ -173,7 +173,7 @@
     padding: 0;
     flex-shrink: 0;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--dia-radius);
     color: inherit;
     background: center / 16px no-repeat var(--dia-pane-icon);
     -moz-context-properties: fill, stroke;
@@ -245,12 +245,12 @@
 
     &:nth-child(1 of .tabbrowser-tab) .tab-background
     {
-        border-radius: 8px 0 0 8px !important;
+        border-radius: var(--dia-radius) 0 0 var(--dia-radius) !important;
     }
 
     &:nth-child(2 of .tabbrowser-tab) .tab-background
     {
-        border-radius: 0 8px 8px 0 !important;
+        border-radius: 0 var(--dia-radius) var(--dia-radius) 0 !important;
         /* one line where the halves meet, not two */
         box-shadow: inset -1px 0 0 0 color-mix(in srgb, currentColor 8%, transparent),
                     inset 0 1px 0 0 color-mix(in srgb, currentColor 8%, transparent),

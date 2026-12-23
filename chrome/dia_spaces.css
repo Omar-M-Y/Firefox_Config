@@ -34,7 +34,7 @@
     padding-inline: 6px 2px;
     height: 26px;
     align-self: center;
-    border-radius: 13px;
+    border-radius: var(--dia-radius);
     -moz-window-dragging: no-drag;
     transition: background-color 150ms ease;
 
@@ -62,7 +62,7 @@
     margin: 0;
     padding: 0 4px;
     border: none;
-    border-radius: 11px;
+    border-radius: var(--dia-radius);
     background: transparent;
     color: inherit;
     cursor: pointer;
@@ -220,6 +220,13 @@ tab-split-view-wrapper:not(:has(.tabbrowser-tab:not([hidden])))
 /* No container colour line along the top of tabs: the space dots and the address
    bar's container label already show which space a tab is in */
 #tabbrowser-tabs .tabbrowser-tab .tab-context-line
+{
+    display: none !important;
+}
+
+/* Firefox's "Open in New Container Tab" in the tab menu also lists containers that
+   aren't spaces; "Move to space" at the bottom of the menu does the job instead */
+#context_reopenInContainer
 {
     display: none !important;
 }

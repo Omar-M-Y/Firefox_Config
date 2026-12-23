@@ -36,7 +36,7 @@ tab-group
             line-height: calc(var(--tab-min-height) - 8px) !important;
             margin: auto 0 !important;
             padding-inline: 10px !important;
-            border-radius: 8px !important;
+            border-radius: var(--dia-radius) !important;
             outline: none !important;
             box-shadow: none !important;
             color: var(--dia-chip-color) !important;

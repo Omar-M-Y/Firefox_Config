@@ -10,8 +10,8 @@
 :root
 {
     /* Top corners of the selected tab and the curves where it meets the toolbar.
-       Dia's are small and tight - try 4-8px. */
-    --tab-border-radius: 6px !important;
+       The shared corner (dia_corners.css). */
+    --tab-border-radius: var(--dia-radius) !important;
 
     /* Tab width: tabs stay this wide instead of stretching, and only shrink when
        there are too many to fit. Try 140-200px. */
@@ -376,7 +376,7 @@ scrollbox[part="scrollbox"][orient="horizontal"][smoothscroll="true"]
         clip-path: none !important;
         margin-inline: 0px !important;
         margin-block: 5px !important;
-        border-radius: 8px !important;
+        border-radius: var(--dia-radius) !important;
     }
 
     &[visuallyselected] .tab-background

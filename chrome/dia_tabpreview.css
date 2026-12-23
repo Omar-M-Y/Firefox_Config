@@ -11,7 +11,7 @@
 #tab-preview-panel
 {
     --dia-preview-width: 260px;
-    --dia-preview-radius: 14px;
+    --dia-preview-radius: var(--dia-radius);
 
     /* The panel itself: glass in the frame colour, no arrow, soft shadow */
     --panel-width: var(--dia-preview-width) !important;
@@ -24,11 +24,9 @@
     --panel-shadow: 0 10px 30px rgb(0 0 0 / 0.35) !important;
     --panel-shadow-margin: 12px !important;
 
-    /* Ease in */
-    &[panelopen] .tab-preview-content-main
-    {
-        animation: dia-preview-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1) !important;
-    }
+    /* Only fades in. It used to slide and grow as well, but the glass behind it is drawn
+       by Windows and can't move along, so the contents seemed to jump inside it. */
+    transform: none !important;
 
     /* Picture first, then the text */
     .tab-preview-thumbnail-container
@@ -52,8 +50,11 @@
 #tab-preview-panel .tab-preview-thumbnail-container
 {
     width: 100% !important;
+    /* The picture arrives a moment after the card opens (Firefox draws it 280 x 140).
+       Its space is kept from the start, so the card doesn't grow when it does. */
+    aspect-ratio: 2 / 1 !important;
     margin: 0 !important;
-    border-radius: calc(var(--dia-preview-radius) - 5px) !important;
+    border-radius: var(--dia-preview-radius) !important;
     overflow: clip !important;
     background-color: color-mix(in srgb, currentColor 6%, transparent) !important;
 
@@ -94,16 +95,6 @@
     display: none !important;
 }
 
-@keyframes dia-preview-in
-{
-    from
-    {
-        opacity: 0;
-        translate: 0 -4px;
-        scale: 0.98;
-    }
-}
-
 @keyframes dia-preview-picture-in
 {
     from
@@ -114,7 +105,6 @@
 
 @media (prefers-reduced-motion: reduce)
 {
-    #tab-preview-panel .tab-preview-content-main,
     #tab-preview-panel .tab-preview-thumbnail-container > canvas
     {
         animation: none !important;

@@ -9,6 +9,8 @@
    and pages fall back to the next font they ask for (Menlo) - delete this file on the
    Mac if you'd rather keep Apple's real SF Mono. */
 
+/* The one corner size everything uses */
+@import "dia_corners.css";
 /* PDF viewer restyle from Natsumi (@import has to come before the other rules) */
 @import "natsumi/pdfjs.css";
 /* Settings and add-ons pages, restyled to match */

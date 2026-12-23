@@ -44,7 +44,7 @@
     display: flex;
     align-items: center;
     padding-inline: 5px 9px;
-    border-radius: 16px;
+    border-radius: var(--dia-radius);
     overflow: clip;
     cursor: pointer;
     -moz-window-dragging: no-drag;
@@ -62,7 +62,7 @@
     flex: none;
     width: var(--dia-media-art-size);
     height: var(--dia-media-art-size);
-    border-radius: 50%;
+    border-radius: var(--dia-radius);
     object-fit: cover;
     /* the plain globe, for sites without an icon, in the toolbar's text colour */
     -moz-context-properties: fill;
@@ -114,7 +114,7 @@
     margin: 0;
     padding: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--dia-radius);
     background: transparent;
     color: inherit;
 
@@ -201,7 +201,7 @@
     flex-direction: column;
     gap: 2px;
     padding: 5px;
-    border-radius: 16px;
+    border-radius: var(--dia-radius);
     /* The toolbar's own colours: the script copies its text colour, and the
        background is the frame colour shaded like the toolbar, a little see-through */
     background-color: color-mix(in srgb,
@@ -240,7 +240,7 @@
     flex: none;
     min-height: 38px;
     padding: 3px 4px 3px 6px;
-    border-radius: 11px;
+    border-radius: var(--dia-radius);
     cursor: pointer;
 
     /* rows drop in one after another as the list opens */
@@ -271,7 +271,7 @@
     {
         width: 26px;
         height: 26px;
-        border-radius: 50%;
+        border-radius: var(--dia-radius);
     }
 
     .dia-media-text
@@ -391,7 +391,7 @@
     width: var(--dia-media-card-width);
     padding: 0;
     overflow: clip;
-    border-radius: 16px;
+    border-radius: var(--dia-radius);
 }
 
 /* The artwork is the card's background, with the title and controls over its darkened
