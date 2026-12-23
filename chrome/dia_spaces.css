@@ -1,5 +1,5 @@
 /* ==================== Spaces ====================
-   Styles for JS/dia_spaces.uc.js: the coloured dots next to the window buttons (one per
+   Styles for JS/dia_spaces.uc.js: the coloured dots at the left of the tab bar (one per
    space, the one you're in drawn as a longer pill, with its name to the left), the + for a new space, and a short
    slide of the tabs when you switch. Loaded from userChrome.css.
 
@@ -66,6 +66,40 @@
     background: transparent;
     color: inherit;
     cursor: pointer;
+}
+
+/* At the far left of the tab bar */
+:root[dia-spaces-place="left"] #dia-spaces
+{
+    flex: none;
+    margin-inline: 8px 4px;
+    padding-inline: 8px 2px;
+}
+
+/* ...without Firefox's empty strip before it in a window that isn't maximised. (The space
+   between the tabs and the counter still moves the window.) */
+:root[dia-spaces-place="left"]:not([littlefox]) #TabsToolbar .titlebar-spacer[type="pre-tabs"]
+{
+    display: none !important;
+}
+
+/* In the toolbar: as tall as the address bar and the media player */
+#nav-bar #dia-spaces
+{
+    flex: none;
+    height: 32px;
+    margin-block: 0;
+    margin-inline: 6px 4px;
+    padding-inline: 8px 2px;
+}
+
+/* Narrow windows: just the dots */
+@media (max-width: 720px)
+{
+    :is(#nav-bar #dia-spaces, :root[dia-spaces-place="left"] #dia-spaces) :is(.dia-spaces-title, .dia-space-add)
+    {
+        display: none;
+    }
 }
 
 /* The dot: a small circle that stretches into a longer pill for the space you're in.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name           Spaces
 // @description    Arc-style spaces built on Firefox's own containers. Coloured dots
-//                 next to the window buttons, one per space; the window shows only the
+//                 at the left of the tab bar, one per space; the window shows only the
 //                 tabs of the space you're in. Each space (except Home) is a permanent
 //                 container, so it also keeps its own logins and cookies.
 //                 - Click a dot (or Ctrl+Alt+1-9, or scroll over the dots) to switch.
@@ -264,8 +264,9 @@
 
   // ---------- The dots ----------
 
-  const bar = document.createXULElement("hbox");
+  const bar = document.createXULElement("toolbaritem");
   bar.id = "dia-spaces";
+  bar.setAttribute("overflows", "false"); // never moved into the » menu
   bar.setAttribute("align", "center");
 
   const make = (tag, cls) => {
@@ -280,9 +281,32 @@
   const title = make("div", "dia-spaces-title"); // the space's name
   bar.append(title, dots, addButton);
 
-  const buttonbox = document.querySelector("#TabsToolbar .titlebar-buttonbox-container");
-  if (buttonbox) buttonbox.before(bar);
-  else document.getElementById("TabsToolbar")?.append(bar);
+  // Where it sits, from dia.spaces.place:
+  //   "left"     (default) at the far left of the tab bar; the tab counter then goes
+  //              beside the window buttons (dia_tabs.css)
+  //   "toolbar"  right of the address bar, after the media player. A split view hides
+  //              that row, so during one it goes beside the window buttons
+  //   "right"    beside the window buttons
+  const root = document.documentElement;
+  function place() {
+    let where = Services.prefs.getStringPref("dia.spaces.place", "left");
+    const tabStrip = document.getElementById("TabsToolbar-customization-target");
+    const urlbarContainer = document.getElementById("urlbar-container");
+    if (!["toolbar", "right"].includes(where)) where = "left";
+    root.setAttribute("dia-spaces-place", where);
+    if (where == "left" && tabStrip) {
+      if (tabStrip.previousElementSibling != bar) tabStrip.before(bar);
+    } else if (where == "toolbar" && urlbarContainer && !root.hasAttribute("dia-split")) {
+      const media = document.getElementById("dia-media");
+      (media && media == urlbarContainer.nextElementSibling ? media : urlbarContainer).after(bar);
+    } else {
+      const buttonbox = document.querySelector("#TabsToolbar .titlebar-buttonbox-container");
+      if (buttonbox) buttonbox.before(bar);
+      else document.getElementById("TabsToolbar")?.append(bar);
+    }
+  }
+  place();
+  new MutationObserver(place).observe(root, { attributes: true, attributeFilter: ["dia-split"] });
 
   // The dots are only rebuilt when the list of spaces changes; switching just moves
   // the [active] attribute, so the pills can animate between spaces.

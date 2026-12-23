@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name           Keep the tab counter
-// @description    The tab counter at the left of the tab bar (dia_tabs.css) is drawn on
+// @description    The tab counter in the tab bar (dia_tabs.css) is drawn on
 //                 Firefox's "List all tabs" button, which must sit in the tab bar after
 //                 the tabs. Firefox sometimes drops that button from the layout (layout
 //                 changes in updates, switching tab layouts), which makes the counter

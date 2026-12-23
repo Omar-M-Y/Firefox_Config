@@ -35,6 +35,8 @@
   // ---------- Building the player ----------
   const item = document.createXULElement("toolbaritem");
   item.id = "dia-media";
+  // In a narrow window Firefox would move it into the » menu, then back to the wrong end
+  item.setAttribute("overflows", "false");
   item.hidden = true;
 
   const pill = make("div", "dia-media-pill");

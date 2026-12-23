@@ -50,7 +50,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 |---|---|
 | Command bar | `Ctrl+T` or +; `Ctrl+L` edits the current address. `@t` `@b` `@h` `@a` and a space search only tabs, bookmarks, history or actions. Type a command, such as "split" or "tidy tabs", to run it |
 | Command bar tiles | The empty command bar shows your 8 most used sites as tiles, other pages below. Down and Left/Right to reach them; right-click a tile to keep it first or take it off; `show hidden tiles` brings them back |
-| Spaces | Dots by the window buttons; `Ctrl+Alt+1`-`9`. + adds one, right-click a dot to edit it |
+| Spaces | Dots at the left of the tab bar, with the tab number by the window buttons (`dia.spaces.place` = `toolbar` or `right` moves them); `Ctrl+Alt+1`-`9`. + adds one, right-click a dot to edit it |
 | Split view | `Ctrl+Shift+=` split, `Ctrl+Shift+-` unsplit, `Ctrl+Shift+\` swap, `Ctrl+Alt+Left/Right` change side. Each side has its own toolbar in its page's colour |
 | Glance | `Alt`+click a link to preview it (`Option` on a Mac) |
 | Little Firefox | `Ctrl+Alt+N` (`Cmd+Option+N`); links from other apps open in it. `Ctrl+O` moves the page to the main window. Shows only the site's name until you hover over the address |
