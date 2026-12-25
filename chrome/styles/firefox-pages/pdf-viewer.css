@@ -22,7 +22,7 @@ html[mozdisallowselectionprint] *
     --natsumi-mat-hz-background: rgba(255, 255, 255, 0.8);
     --natsumi-mat-hz-backdrop: saturate(3) contrast(2) blur(100px);
     --natsumi-mat-hz-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-    --natsumi-mat-hz-border: 2px solid rgba(20, 20, 20, 0.1);
+    --natsumi-mat-hz-border: 2px solid transparent;
     --natsumi-mat-hz-border-thin: 1px solid rgba(20, 20, 20, 0.1);
 
     /* Material: Tinted Haze */
@@ -32,8 +32,9 @@ html[mozdisallowselectionprint] *
     --natsumi-button-hover-color: rgba(0, 0, 0, 0.1);
     --natsumi-button-active-color: var(--natsumi-colors-secondary);
     --natsumi-sdl2-button-active-color: light-dark(color-mix(in srgb, var(--natsumi-colors-primary) 70%, black), color-mix(in srgb, var(--natsumi-primary-color) 70%, white));
-    --natsumi-sdl2-haze-button-idle-color: color-mix(in srgb, var(--natsumi-sdl2-haze-button-context-color, white) 50%, transparent);
-    /* no outline round each button: the group they sit in has one */
+    /* Changed from Natsumi: flat. No lighter square behind each icon, and no lighter edge round
+       the glass (it's see-through, so the glass shows there too) */
+    --natsumi-sdl2-haze-button-idle-color: transparent;
     --natsumi-sdl2-haze-button-idle-shadow: none;
     --natsumi-sdl2-haze-button-hover-color: rgba(0, 0, 0, 0.1);
     --natsumi-sdl2-haze-button-active-color: var(--natsumi-primary-color);
@@ -41,12 +42,10 @@ html[mozdisallowselectionprint] *
     @media (prefers-color-scheme: dark)
     {
         --natsumi-mat-hz-background: rgba(0, 0, 0, 0.8);
-        --natsumi-mat-hz-border: 2px solid rgba(235, 235, 235, 0.1);
         --natsumi-mat-hz-border-thin: 1px solid rgba(235, 235, 235, 0.1);
         --natsumi-mat-th-background: color-mix(in srgb, var(--natsumi-colors-secondary) 30%, rgba(0, 0, 0, 0.8));
         --natsumi-button-hover-color: rgba(255, 255, 255, 0.1);
         --natsumi-button-active-color: color-mix(in srgb, var(--natsumi-primary-color) 70%, black);
-        --natsumi-sdl2-haze-button-idle-color: color-mix(in srgb, var(--natsumi-sdl2-haze-button-context-color, rgba(255, 255, 255, 0.25)) 40%, transparent);
         --natsumi-sdl2-haze-button-hover-color: rgba(255, 255, 255, 0.2) !important;
         --natsumi-sdl2-haze-button-active-color: var(--natsumi-sdl2-button-active-color);
     }
@@ -143,7 +142,7 @@ html[mozdisallowselectionprint] {
         background: var(--natsumi-material-background) !important;
         backdrop-filter: var(--natsumi-material-backdrop);
         box-shadow: var(--natsumi-material-shadow) !important;
-        border: 2px solid light-dark(rgba(20, 20, 20, 0.1), rgba(235, 235, 235, 0.1)) !important;
+        border: var(--natsumi-material-border) !important;
 
         &::before {
           z-index: 1;
@@ -151,10 +150,12 @@ html[mozdisallowselectionprint] {
 
         &::after {
           content: "";
-          width: 32px !important;
-          height: 32px !important;
+          top: -2px !important; /* the whole button lights up under the mouse, not a square inside it */
+          left: -2px !important;
+          width: 40px !important;
+          height: 40px !important;
           position: absolute;
-          border-radius: var(--dia-radius);
+          border-radius: var(--dia-radius) !important;
           z-index: 0;
           transition: background-color 0.2s ease, box-shadow 0.2s ease;
         }
@@ -209,12 +210,6 @@ html[mozdisallowselectionprint] {
         box-shadow: var(--natsumi-sdl2-haze-button-idle-shadow);
       }
 
-      @media (max-width: 800px) {
-        #scaleSelectContainer {
-          display: none !important;
-        }
-      }
-
       #scaleSelectContainer, #pageNumber {
         margin-left: 4px !important;
       }
@@ -232,7 +227,7 @@ html[mozdisallowselectionprint] {
 
       #pageNumber {
         border-color: transparent !important;
-        background-color: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1)) !important;
+        background-color: transparent !important;
         border-radius: var(--dia-radius) !important;
 
         &:focus {

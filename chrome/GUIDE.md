@@ -96,25 +96,26 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `commandbar_tabs` | Finds your open tabs | |
 | `commandbar_tiles` | Tiles for your most used sites | `command-bar/tiles.css` |
 | `downloads_card` | The card in the corner while something downloads; drag the finished file out of it | `panels/download-card.css` |
-| `downloads_rename` | AI names for downloads | |
+| `downloads_rename` | AI names for downloads whose name says nothing; right-click one to rename it or undo | |
 | `links_clean` | Copied links lose their tracking junk | |
 | `links_copy` | Ctrl+Shift+C copies the page's link | `page/message.css` |
 | `media_player` | The media player | `media/` |
 | `page_accent` | Takes the accent colour from the site's icon | `base/colours.css` |
 | `page_glance` | Alt+click: a quick look at a link | `page/glance.css` |
-| `page_loading_line` | The line while a page loads | `page/loading-line.css` |
+| `page_loading_line` | The line while a page loads; in a split, one on each side | `page/loading-line.css` |
 | `page_sidebar` | Lets you drag the floating sidebar's edge | `page/sidebar.css` |
 | `page_zoom` | "110%" with Reset when you zoom | `page/message.css` |
 | `screenshots_card` | The card after a screenshot (Ctrl+Shift+S); drag a saved one out of it | `panels/screenshot-card.css` |
 | `small_animations` | The bookmark star's pop, split view settling in, new tabs when the tab bar is full | |
 | `split_chooser` | Pictures of your tabs, two in a row, when you start a split | `firefox-pages/split-chooser.css` |
 | `split_links` | A link beside the page you're on: right-click it, or from Glance | |
-| `split_shortcuts` | Ctrl+Shift+= and friends | |
-| `split_toolbars` | A toolbar on each side of a split | `page/split-view.css` |
+| `split_shortcuts` | Ctrl+Alt+= splits, Ctrl+Alt+- unsplits, Ctrl+Shift+\ swaps the sides | |
+| `split_toolbars` | A toolbar on each side of a split; the main one's buttons go beside the window buttons | `page/split-view.css` |
 | `tabs_archive` | Archives old tabs; Ctrl+Alt+A | `panels/archive.css` |
 | `tabs_counter` | Keeps the tab counter in its place | `tabs/counter.css` |
 | `tabs_groups` | New tabs join the group you're in | `tabs/groups.css` |
-| `tabs_sleep` | Puts unused tabs to sleep | `tabs/faded.css` |
+| `tabs_pins` | Tabs spring when you pin, unpin or close a pinned one | `tabs/pinned.css` |
+| `tabs_sleep` | Puts unused tabs to sleep, but not ones with text you typed | `tabs/faded.css` |
 | `tabs_spaces` | Spaces: their tabs, pinned tabs and sites | `tabs/spaces.css` |
 | `tabs_switcher` | Ctrl+Tab with pictures | `panels/tab-switcher.css` |
 | `tabs_tidy` | Sorts tabs into groups with AI; Ctrl+Alt+G | |
@@ -122,7 +123,7 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `toolbar_extensions` | Keeps extensions in the puzzle button | `panels/extensions.css` |
 | `toolbar_scroll_tabs` | Scroll on the address bar to switch tabs | |
 | `toolbar_site_name` | Only the site's name in the address bar | `toolbar/address-bar-name.css` |
-| `toolbar_theme_blend` | The picture of your theme behind the tabs, tinted by the page | `toolbar/theme-blend.css` |
+| `toolbar_theme_blend` | The picture of your theme behind the tabs, tinted by the page; in Little Firefox too | `toolbar/theme-blend.css` |
 | `update_check` | Checks everything after a Firefox update | |
 | `window_loading_screen` | Lifts the loading screen | `windows/loading-screen.css` |
 | `window_mini` | Little Firefox | `windows/mini-window.css` |

@@ -1,29 +1,32 @@
 // ==UserScript==
 // @name           AI download names
-// @description    Arc-style tidy downloads: when a download finishes with a messy name
-//                 (IMG_4821.jpg, document(3).pdf, 8f3a9c21e7.zip ...), a small AI model
+// @description    Arc-style tidy downloads: when a download finishes with a name that says
+//                 nothing (IMG_4821.jpg, document(3).pdf, 8f3a9c21e7.zip ...), a small AI model
 //                 running on this computer suggests a clear name from the file name, the
 //                 site, the page you downloaded it from and, for PDFs, the title and
 //                 first page inside the file; then the file is renamed.
 //                 Nothing is sent online: it's Firefox's own local model (SmolLM2, the
 //                 one behind link previews), downloaded once from Mozilla the first time.
 //                 Right-click a download in the downloads panel for "Rename…" and
-//                 "Undo AI name".
+//                 "Undo AI name" (also after a restart).
+//                 A file that's open in a tab, like a PDF, gets its new name when you
+//                 close that tab: until then the tab needs the old one.
 //                 Setting (about:config / user.js): dia.downloads.ai-rename
-//                   "messy" (default) - only names that look like codes or numbers
+//                   "messy" (default) - only names without a real word in them
 //                   "all"             - every download
 //                   "off"             - never (Rename… still works)
 // ==/UserScript==
 
 (function () {
   if (!window.gBrowser) return;
-  const { xul, siteOf, onClose } = ChromeUtils.importESModule(
+  const { xul, siteOf, onClose, readList } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
   window.__diaDownloadRename = true; // for update_check.uc.js
 
   const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+  const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
   const { createEngine } = ChromeUtils.importESModule("chrome://global/content/ml/EngineProcess.sys.mjs");
 
   const PREF = "dia.downloads.ai-rename";
@@ -39,17 +42,33 @@
     return { base: fileName.slice(0, dot), ext: fileName.slice(dot) };
   }
 
+  // Words that don't say what's in the file
+  const SAYS_NOTHING = new Set(
+    ("download downloads downloaded file files document documents doc untitled image images img photo photos " +
+     "pic picture scan scanned export attachment unnamed unknown video vid audio dl output temp tmp default " +
+     "dsc dscn pxl mvi mov wa copy new final version ver rev null undefined index main data blob content").split(" ")
+  );
+
+  // Messy: no real word in it. Dates, numbers and versions don't matter either way:
+  // "Invoice 10442" and "python-3.13.1-amd64" are clear, "IMG_4821" and "8f3a9c21e7" aren't.
   function looksMessy(base) {
-    const clean = base.replace(/\s*\(\d+\)$/, ""); // "name (2)" counts as "name"
-    if (/^(download|file|document|untitled|image|img|photo|pic|scan|export|attachment|unnamed|unknown|video|audio|screenshot|dl|output|temp|tmp)[\s_\-.\d]*$/i.test(clean)) {
-      return true;
-    }
-    const digits = (clean.match(/\d/g) || []).length;
-    if (digits >= 5 || digits / Math.max(clean.length, 1) > 0.35) return true;
-    // a long run of letters+digits with no separators: an id or hash
-    if (/[a-z0-9]{16,}/i.test(clean) && /\d/.test(clean)) return true;
-    const words = clean.split(/[\s_\-.+]+/).filter(w => /^[a-z]{3,}$/i.test(w));
-    return words.length < 2 && clean.length < 12 ? !/^[a-z]{4,}$/i.test(clean) : words.length == 0;
+    // Firefox's and Windows' own: the date is the useful part
+    if (/^screen ?shot\b.*\d{4}/i.test(base)) return false;
+    const parts = base
+      .replace(/\s*\(\d+\)$/, "") // "name (2)" counts as "name"
+      .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2") // "MyHoliday" is two words
+      .split(/[^\p{L}\p{M}\d]+/u)
+      .filter(Boolean);
+    const isWord = part => {
+      if (/\d/.test(part) || SAYS_NOTHING.has(part.toLowerCase())) return false;
+      if (/[^a-z]/i.test(part)) return part.length > 1; // another alphabet, or accents
+      if (part.length < 3) return false;
+      return /[aeiouy]/i.test(part) && !/[^aeiouy]{6}/i.test(part); // can be said out loud
+    };
+    if (parts.some(isWord)) return false;
+    // Short names made of letters only, like "CV" or "NHS": yours, not a code
+    const letters = parts.filter(part => !SAYS_NOTHING.has(part.toLowerCase()));
+    return !(letters.length && letters.every(part => /^[a-z]{2,5}$/i.test(part)));
   }
 
   // ---------- Where it came from ----------
@@ -200,14 +219,67 @@
     return path;
   }
 
-  async function renameTo(download, base, keepExt = true) {
+  // The names from before, for "Undo AI name": [{ path: <now>, original: "8f3a.zip" }, ...].
+  // Not for private downloads: those must leave no trace.
+  const NAMES_PREF = "dia.downloads.ai-names";
+  const NAMES_KEPT = 50;
+  const originalNameOf = download =>
+    download._diaOriginalName ?? readList(NAMES_PREF).find(note => note.path == download.target?.path)?.original;
+  function noteOriginal(download, path, original) {
+    download._diaOriginalName = original;
+    if (download.source.isPrivate) return;
+    const notes = readList(NAMES_PREF).filter(note => note.path != path && note.path != download.target.path);
+    if (original) notes.push({ path, original });
+    Services.prefs.setStringPref(NAMES_PREF, JSON.stringify(notes.slice(-NAMES_KEPT)));
+  }
+
+  // The tabs that show a file from this computer
+  function tabsShowing(path) {
+    const address = PathUtils.toFileURI(path);
+    return [...Services.wm.getEnumerator("navigator:browser")].flatMap(
+      win => win.gBrowser?.tabs.filter(tab => tab.linkedBrowser?.currentURI?.specIgnoringRef == address) ?? []
+    );
+  }
+
+  // Waits until no tab shows the file. (They can also go to another page.)
+  const LOOK_AGAIN_MS = 3000;
+  async function untilNotOpen(path) {
+    while (tabsShowing(path).length) await new Promise(resolve => setTimeout(resolve, LOOK_AGAIN_MS));
+  }
+
+  // Firefox keeps where each download went in your history, and lists it from there after a
+  // restart: with the old name it would say that the file is missing
+  async function tellHistory(download) {
+    const url = download.source.originalUrl || download.source.url;
+    if (download.source.isPrivate || !/^(https?|ftp|file):/.test(url)) return;
+    try {
+      if (!(await PlacesUtils.history.fetch(url))) return;
+      const address = PathUtils.toFileURI(download.target.path);
+      await PlacesUtils.history.update({ url, annotations: new Map([["downloads/destinationFileURI", address]]) });
+    } catch (e) {
+      console.error("[AI download names] couldn't note the new name:", e);
+    }
+  }
+
+  async function renameTo(download, base, { keepExt = true, original = null } = {}) {
     const oldPath = download.target.path;
     const { ext } = splitName(PathUtils.filename(oldPath));
     const parts = keepExt ? { base, ext } : splitName(base);
     const newPath = await freePath(PathUtils.parent(oldPath), parts.base, parts.ext);
+    const tabs = tabsShowing(oldPath);
     await IOUtils.move(oldPath, newPath, { noOverwrite: true });
+    noteOriginal(download, newPath, original);
     download.target.path = newPath;
-    download._notifyChange?.(); // updates the downloads panel and saves the list
+    if (download._notifyChange) download._notifyChange(); // updates the downloads panel and saves the list
+    else await download.refresh?.(); // (one from before a restart)
+    await tellHistory(download);
+    // Tabs with the file open go to its new address
+    for (const tab of tabs) {
+      tab.linkedBrowser.loadURI(Services.io.newURI(PathUtils.toFileURI(newPath)), {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+        loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY,
+      });
+    }
     return newPath;
   }
 
@@ -257,11 +329,15 @@
     if (!name || !related || (!/\s/.test(name) && name.length > 14)) name = tidy(title, ext);
     log(`title "${title}", AI suggested "${(text || "").trim()}", using "${name}"`);
     if (!name || name.toLowerCase() == base.toLowerCase()) return log("no usable name, left as it is");
-    if (!(await IOUtils.exists(oldPath)) || download.target.path != oldPath) return log("the file was moved or deleted meanwhile");
-
-    download._diaOriginalName = fileName;
-    const newPath = await renameTo(download, name);
-    console.log(`[AI download names] "${fileName}" -> "${PathUtils.filename(newPath)}"`);
+    if (tabsShowing(oldPath).length) log("open in a tab, it gets its new name when you close that");
+    // (not waited for: other downloads needn't wait for this one)
+    untilNotOpen(oldPath)
+      .then(async () => {
+        if (!(await IOUtils.exists(oldPath)) || download.target.path != oldPath) return log("the file was moved or deleted meanwhile");
+        const newPath = await renameTo(download, name, { original: fileName });
+        return log(`now "${PathUtils.filename(newPath)}"`);
+      })
+      .catch(e => console.error("[AI download names] couldn't rename:", e));
   }
 
   // ---------- Watching downloads ----------
@@ -304,7 +380,7 @@
     // no extension typed: keep the old one
     const typedExt = splitName(name).ext;
     try {
-      await renameTo(download, name, !typedExt);
+      await renameTo(download, name, { keepExt: !typedExt });
     } catch (e) {
       console.error("[AI download names] rename failed:", e);
       Services.prompt.alert(window, "Rename download", "Couldn't rename the file: " + e.message);
@@ -312,11 +388,10 @@
   }
 
   async function undoAiName(download) {
-    const original = download._diaOriginalName;
+    const original = originalNameOf(download);
     if (!original) return;
     try {
-      await renameTo(download, original, false);
-      delete download._diaOriginalName;
+      await renameTo(download, original, { keepExt: false });
     } catch (e) {
       console.error("[AI download names] undo failed:", e);
     }
@@ -350,8 +425,9 @@
       const d = selectedDownload();
       const ok = !!(d?.succeeded && d.target?.exists !== false);
       rename.hidden = !ok;
-      undo.hidden = !(ok && d._diaOriginalName);
-      if (!undo.hidden) undo.setAttribute("label", `Undo AI name (${d._diaOriginalName})`);
+      const original = ok && originalNameOf(d);
+      undo.hidden = !original;
+      if (original) undo.setAttribute("label", `Undo AI name (${original})`);
     });
   }
 

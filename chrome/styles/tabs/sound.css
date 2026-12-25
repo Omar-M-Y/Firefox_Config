@@ -1,6 +1,6 @@
 /* ==================== Sound icon ====================
    The little icon on a tab that's playing something. Click it to mute the tab.
-     playing    three small bars, like the media player's; a speaker under the mouse
+     playing    four small bars that move like the media player's; a speaker under the mouse
      muted      a speaker with a cross
      blocked    a small play sign: the page wants to play, click to let it
    Its size and strength: --dia-sound-size and --dia-sound-fade in settings.css.
@@ -22,11 +22,6 @@
     --button-background-color-ghost-hover: transparent !important;
     --button-background-color-ghost-active: transparent !important;
 
-    &[soundplaying]
-    {
-        --dia-sound-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'><path d='M5 10v4'/><path d='M12 5v14'/><path d='M19 8v8'/></svg>");
-    }
-
     &:hover
     {
         opacity: 1 !important;
@@ -43,6 +38,40 @@
         --dia-sound-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'><path d='M7 4.5v15L19 12z'/></svg>");
     }
 }
+
+/* ---------- The moving bars ----------
+   Same movement and pace as the media player's (media/small-player.css). There's only one
+   element here, so each bar is a layer of the stencil and its height is a number that moves
+   (--dia-bar-1 to 4: 0 to 1). */
+@property --dia-bar-1 { syntax: "<number>"; inherits: false; initial-value: 0.7; }
+@property --dia-bar-2 { syntax: "<number>"; inherits: false; initial-value: 0.7; }
+@property --dia-bar-3 { syntax: "<number>"; inherits: false; initial-value: 0.7; }
+@property --dia-bar-4 { syntax: "<number>"; inherits: false; initial-value: 0.7; }
+
+.tab-audio-button[soundplaying]:not([muted], [activemedia-blocked], :hover),
+.tab-icon-overlay[pinned][soundplaying]:not([muted], [activemedia-blocked], :hover, [crashed])
+{
+    --bar: linear-gradient(black, black) no-repeat;
+    --step: 3px; /* from one bar to the next; each is 2px wide */
+    mask: var(--bar) calc(50% - 1.5 * var(--step)) 50% / 2px calc(var(--dia-sound-size) * var(--dia-bar-1)),
+          var(--bar) calc(50% - 0.5 * var(--step)) 50% / 2px calc(var(--dia-sound-size) * var(--dia-bar-2)),
+          var(--bar) calc(50% + 0.5 * var(--step)) 50% / 2px calc(var(--dia-sound-size) * var(--dia-bar-3)),
+          var(--bar) calc(50% + 1.5 * var(--step)) 50% / 2px calc(var(--dia-sound-size) * var(--dia-bar-4)) !important;
+    animation: dia-tab-bar-1 1150ms ease-in-out -200ms infinite,
+               dia-tab-bar-2 870ms ease-in-out -650ms infinite,
+               dia-tab-bar-3 1010ms ease-in-out -420ms infinite,
+               dia-tab-bar-4 790ms ease-in-out -90ms infinite;
+
+    @media (prefers-reduced-motion: reduce)
+    {
+        animation: none;
+    }
+}
+
+@keyframes dia-tab-bar-1 { 0%, 100% { --dia-bar-1: 0.3; } 20% { --dia-bar-1: 0.85; } 40% { --dia-bar-1: 0.45; } 65% { --dia-bar-1: 1; } 85% { --dia-bar-1: 0.55; } }
+@keyframes dia-tab-bar-2 { 0%, 100% { --dia-bar-2: 0.3; } 20% { --dia-bar-2: 0.85; } 40% { --dia-bar-2: 0.45; } 65% { --dia-bar-2: 1; } 85% { --dia-bar-2: 0.55; } }
+@keyframes dia-tab-bar-3 { 0%, 100% { --dia-bar-3: 0.3; } 20% { --dia-bar-3: 0.85; } 40% { --dia-bar-3: 0.45; } 65% { --dia-bar-3: 1; } 85% { --dia-bar-3: 0.55; } }
+@keyframes dia-tab-bar-4 { 0%, 100% { --dia-bar-4: 0.3; } 20% { --dia-bar-4: 0.85; } 40% { --dia-bar-4: 0.45; } 65% { --dia-bar-4: 1; } 85% { --dia-bar-4: 0.55; } }
 
 /* On a pinned tab it's a badge in the bottom corner of the site's icon, which has a round bite
    taken out of it to make room */

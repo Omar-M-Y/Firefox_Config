@@ -5,10 +5,12 @@
 //                 picture of each page, grouped by day. Open it with Ctrl+Alt+A or
 //                 right-click a tab > "Archived tabs…"; click one to bring it back.
 //                 Right-click a tab > "Archive tab" archives it straight away.
+//                 A tab comes back in the space it was in.
 //                 They also stay in History > Recently Closed Tabs and your history.
 //                 Never archived: pinned tabs, the tab you're on, tabs playing sound,
 //                 tabs in a tab group or split view, tabs asking before they close
-//                 (unsaved forms), and anything in a private window.
+//                 (unsaved forms) or with text you typed and didn't send, and anything in
+//                 a private window. Empty new tabs close without going on the list.
 //                 The list is kept in dia-archive.json in the profile folder: the last
 //                 30 days, at most 200 tabs. Styled by styles/panels/archive.css.
 //                 Setting (about:config / user.js): dia.archive.hours - 0 turns
@@ -23,6 +25,9 @@
   if (!window.gBrowser) return;
   // Private windows keep no history, so an archived tab there would be lost
   if (isPrivate) return;
+
+  const { typedIn, watchTyping } = ChromeUtils.importESModule("chrome://userscripts/content/lib/typed_text.sys.mjs");
+  watchTyping(window);
 
   const SHORTCUT = "Ctrl+Alt+A"; // the text in the menus follows it
   const PREF = "dia.archive.hours";
@@ -75,15 +80,37 @@
 
   async function entryFor(tab) {
     const url = tab.linkedBrowser?.currentURI?.spec;
-    if (!url || url == "about:blank") return null;
+    if (!url || /^about:(blank|newtab|home|opentabs|privatebrowsing)$/.test(url)) return null; // nothing on it
     return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       url,
       title: tab.label || url,
       icon: gBrowser.getIcon(tab) || "",
       picture: await pictureOf(tab),
+      space: window.diaSpaces?.idOf(tab), // (tabs_spaces.uc.js)
       archivedAt: Date.now(),
     };
+  }
+
+  // Closes tabs, and puts those that really closed on the list: a page can ask "Leave this
+  // site?", and you can stay
+  async function closeAndKeep(tabs, stillFine = () => true) {
+    // Pictures and details first, while the pages are still there
+    const entries = new Map();
+    for (const tab of tabs) entries.set(tab, await entryFor(tab).catch(() => null));
+    const closed = [];
+    for (const tab of tabs) {
+      if (!tab.isConnected || tab.closing || !stillFine(tab)) continue; // picked or changed meanwhile
+      try {
+        closeQuietly(tab, { animate: true, skipPermitUnload: false });
+      } catch (e) {
+        console.error("[auto-archive] couldn't close a tab:", e);
+      }
+      if (tab.closing || !tab.isConnected) closed.push(tab);
+    }
+    const found = closed.map(tab => entries.get(tab)).filter(Boolean);
+    if (found.length) await changeArchive(list => [...found, ...list]);
+    return closed.length;
   }
 
   // ---------- Archiving ----------
@@ -108,27 +135,15 @@
     if (hours <= 0 || archiving) return;
     const cutoff = Date.now() - hours * 60 * 60 * 1000;
 
-    const old = gBrowser.tabs.filter(tab => !keep(tab) && tab.lastAccessed && tab.lastAccessed < cutoff);
+    let old = gBrowser.tabs.filter(tab => !keep(tab) && tab.lastAccessed && tab.lastAccessed < cutoff);
     if (!old.length) return;
 
     archiving = true;
     try {
-      // Pictures and details first, while the pages are still there
-      const entries = [];
-      for (const tab of old) {
-        const entry = await entryFor(tab).catch(() => null);
-        if (entry) entries.push(entry);
-      }
-      for (const tab of old) {
-        if (!tab.isConnected || keep(tab)) continue; // picked or changed meanwhile
-        try {
-          closeQuietly(tab, { animate: true, skipPermitUnload: false });
-        } catch (e) {
-          console.error("[auto-archive] couldn't close a tab:", e);
-        }
-      }
-      await changeArchive(list => [...entries, ...list]);
-      console.log(`[auto-archive] archived ${old.length} tab(s) unused for ${hours}+ hours`);
+      const typed = await Promise.all(old.map(typedIn));
+      old = old.filter((tab, i) => !typed[i].any);
+      const count = await closeAndKeep(old, tab => !keep(tab));
+      if (count) console.log(`[auto-archive] archived ${count} tab(s) unused for ${hours}+ hours`);
     } catch (e) {
       console.error("[auto-archive] failed:", e);
     } finally {
@@ -226,7 +241,8 @@
 
   async function restore(entry) {
     panel.hidePopup();
-    openTrustedLinkIn(entry.url, "tab");
+    // In its own space; if that's gone (or it's from before spaces were noted), in this one
+    if (entry.space == null || !window.diaSpaces?.open(entry.url, entry.space)) openTrustedLinkIn(entry.url, "tab");
     entries = await changeArchive(list => list.filter(e => e.id != entry.id));
   }
 
@@ -256,15 +272,14 @@
   async function archiveNow(tabs) {
     tabs = tabs.filter(t => t?.isConnected && !t.pinned && !t.closing);
     if (!tabs.length) return;
-    const found = [];
-    for (const tab of tabs) {
-      const entry = await entryFor(tab).catch(() => null);
-      if (entry) found.push(entry);
+    // All the tabs of this window: a new one first, or the window would close
+    if (gBrowser.tabs.every(t => t.closing || tabs.includes(t))) {
+      const blank = gBrowser.addTrustedTab(BROWSER_NEW_TAB_URL, { skipAnimation: true });
+      await closeAndKeep(tabs);
+      if (tabs.some(t => t.isConnected && !t.closing)) closeQuietly(blank); // you stayed on one
+      return;
     }
-    await changeArchive(list => [...found, ...list]);
-    for (const tab of tabs) {
-      if (tab.isConnected) closeQuietly(tab, { animate: true });
-    }
+    await closeAndKeep(tabs);
   }
 
   // Right-click a tab > "Archive tab" and "Archived tabs…"

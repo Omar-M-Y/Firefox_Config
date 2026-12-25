@@ -2,7 +2,8 @@
 // @name           Copy link
 // @description    Arc-style: Ctrl+Shift+C (Cmd+Shift+C on a Mac) copies the current page's
 //                 address (without tracking junk, see links_clean.uc.js), and a small
-//                 "Link copied" bubble appears over the page.
+//                 "Link copied" bubble appears over the page. With a Glance open, it's the
+//                 address of the page in that.
 //                 (This takes the shortcut from Firefox's "pick an element" developer
 //                 tool; F12 still opens the developer tools.) Styles: styles/page/message.css.
 // ==/UserScript==
@@ -16,8 +17,11 @@
   const SHORTCUT = "Ctrl+Shift+C"; // the text in the menus follows it
 
   function copyLink() {
-    const link = pageAddress(gBrowser.selectedBrowser);
-    if (!link || link == "about:blank") return;
+    const link = pageAddress(window.diaGlance?.browser ?? gBrowser.selectedBrowser);
+    if (!link || /^about:(blank|newtab|home|opentabs|privatebrowsing)$/.test(link)) {
+      showMessage("No link to copy here");
+      return;
+    }
     // Without tracking junk (links_clean.uc.js / lib/clean_links.sys.mjs)
     let cleaned = link;
     try {

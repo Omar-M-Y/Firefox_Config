@@ -19,6 +19,8 @@
 //                 - The space's colour tints the frame: --dia-space-tint in settings.css.
 //                 - Opening a tab from another space (command bar search, Ctrl+Shift+T)
 //                   switches to that space.
+//                 - Closing a space's last tab leaves a new tab in it. Closing that one too
+//                   takes you to the space you used before.
 //                 The list is kept in the "dia.spaces" setting; which space each window is
 //                 in survives restarts. Styles: styles/tabs/spaces.css.
 // ==/UserScript==
@@ -27,6 +29,9 @@
   const { isMini, isPrivate, html, xul, showMessage, siteOf, addCommands, addToTabMenu, onShortcut, shortcutLabel, motionSpeed, readList, onClose, closeQuietly } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
+  const { pageStarting, principalIn } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/site_spaces.sys.mjs"
+  );
 
   if (!window.gBrowser || isMini) return;
 
@@ -103,6 +108,7 @@
   let movingPins = false; // pinning and unpinning below isn't you doing it
   function movePins(id) {
     movingPins = true;
+    gBrowser.tabContainer.setAttribute("dia-moving-pins", ""); // no springs (tabs_pins.uc.js)
     try {
       const tabs = gBrowser.tabs.filter(t => !t.closing);
       // Back to front: Firefox puts an unpinned tab before all the others
@@ -124,6 +130,7 @@
       }
     } finally {
       movingPins = false;
+      gBrowser.tabContainer.removeAttribute("dia-moving-pins");
     }
   }
 
@@ -223,6 +230,72 @@
     return addTab.call(this, uri, params);
   };
 
+  // ---------- Closing the last tab of a space ----------
+  // Firefox only counts the tabs you can see, so it would close the window, with the tabs of
+  // all the other spaces in it.
+
+  const EMPTY_PAGE = /^about:(blank|newtab|home|privatebrowsing)$/;
+  const isEmpty = tab => EMPTY_PAGE.test(tab.linkedBrowser.currentURI.spec) && !tab.linkedBrowser.canGoBack;
+
+  // Closing these leaves nothing to see here, and there are tabs in other spaces
+  function wouldEmptySpace(closing) {
+    const left = gBrowser.tabs.filter(tab => !tab.closing && !closing.includes(tab));
+    return left.length > 0 && left.every(tab => tab.hidden);
+  }
+
+  // The options for closing them: Firefox then opens a new tab instead of closing the window
+  function closingOptions(tabs, options = {}) {
+    if (options.closeWindowWithLastTab || !wouldEmptySpace(tabs)) return options;
+    // Only an empty tab is left: go to the space you used before
+    if (tabs.length == 1 && isEmpty(tabs[0])) {
+      const [last] = gBrowser.tabs
+        .filter(tab => tab.hidden && !tab.closing)
+        .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+      switchTo(spaceOf(last) ?? HOME);
+      return options;
+    }
+    return { ...options, closeWindowWithLastTab: false };
+  }
+
+  const { removeTab, removeTabs, replaceTabWithWindow, swapBrowsersAndCloseOther } = gBrowser;
+  gBrowser.removeTab = function (tab, options) {
+    return removeTab.call(this, tab, tab?.closing ? options : closingOptions([tab], options));
+  };
+  gBrowser.removeTabs = function (tabs, options) {
+    return removeTabs.call(this, tabs, closingOptions(tabs, options));
+  };
+
+  // Its last tab moves to another window: the same, a new tab first
+  function leaveATab(moving) {
+    if (wouldEmptySpace(moving)) newTabIn(active);
+  }
+  gBrowser.replaceTabWithWindow = function (tab, ...options) {
+    leaveATab(tab.splitview?.tabs ?? tab.tabs ?? [tab]); // (tab.tabs: a tab group)
+    return replaceTabWithWindow.call(this, tab, ...options);
+  };
+  gBrowser.swapBrowsersAndCloseOther = function (ourTab, otherTab) {
+    otherTab.documentGlobal.diaSpaces?.leaveATab([otherTab]);
+    return swapBrowsersAndCloseOther.call(this, ourTab, otherTab);
+  };
+
+  // ---------- For the other scripts ----------
+  window.diaSpaces = {
+    leaveATab,
+    /** The id of the space a tab is in. */
+    idOf: tab => ownSpace(tab.splitview?.tabs?.[0] ?? tab),
+    /** Opens an address in a space and goes there. false when that space is gone. */
+    open(address, id) {
+      if (!spaceById(id)) return false;
+      gBrowser.selectedTab = exactTab(address, { userContextId: id, triggeringPrincipal: system });
+      return true;
+    },
+    /** Closes this window's tabs in a space that's about to be deleted. */
+    close(id) {
+      if (active == id) switchTo(HOME);
+      for (const tab of gBrowser.tabs.filter(t => t.userContextId == id)) closeQuietly(tab, { animate: false });
+    },
+  };
+
   // ---------- Sites that always open in one space ----------
   // Two ways in: a new tab whose address is known goes there straight away (in addTab,
   // above), and a page that starts loading in a tab of another space is stopped and opened
@@ -247,34 +320,17 @@
     Services.prefs.setStringPref(SITES_PREF, JSON.stringify(others)); // tells every window
   }
 
-  // The page that asked for the load, as the same page in another container
-  function principalIn(id, principal) {
-    if (!principal?.isContentPrincipal) return principal ?? system;
-    return Services.scriptSecurityManager.principalWithOA(principal, { ...principal.originAttributes, userContextId: id });
-  }
-
   function onRequest(channel) {
-    const info = channel.loadInfo;
-    if (info?.externalContentPolicyType != Ci.nsIContentPolicy.TYPE_DOCUMENT) return;
     const wanted = spaceOfSite(channel.URI);
-    if (wanted == null || info.redirectChain.length) return;
-    if (channel.QueryInterface(Ci.nsIHttpChannel).requestMethod != "GET") return;
-    const browser = info.targetBrowsingContext?.embedderElement;
-    if (browser?.ownerDocument != document || browser.browsingContext.opener) return;
-    const tab = gBrowser.getTabForBrowser(browser);
-    if (!tab || tab.splitview || tab.userContextId == wanted) return;
-    const site = siteOf(channel.URI);
-    if (placed.get(tab) == site || siteOf(browser.currentURI) == site) return;
+    if (wanted == null) return;
+    const page = pageStarting(channel, window); // (lib/site_spaces.sys.mjs)
+    if (!page || page.tab.splitview || page.tab.userContextId == wanted) return;
+    const site = siteOf(page.uri);
+    if (placed.get(page.tab) == site || siteOf(page.browser.currentURI) == site) return;
 
     channel.cancel(Cr.NS_BINDING_ABORTED);
-    const address = channel.URI.spec;
-    const options = {
-      userContextId: wanted,
-      triggeringPrincipal: principalIn(wanted, info.triggeringPrincipal),
-      referrerInfo: channel.referrerInfo,
-      skipAnimation: true,
-    };
-    setTimeout(() => openInItsSpace(tab, address, options), 0);
+    const options = page.optionsFor(wanted);
+    setTimeout(() => openInItsSpace(page.tab, page.uri.spec, options), 0);
   }
 
   function openInItsSpace(from, address, options) {
@@ -285,8 +341,7 @@
     if (!from.isConnected || from.closing) return;
     // The tab it started in: closed if it was only opened for this, else back to its page
     const browser = from.linkedBrowser;
-    const empty = /^about:(blank|newtab|home)$/.test(browser.currentURI.spec) && !browser.canGoBack;
-    if (empty && !from.pinned) closeQuietly(from, { animate: false });
+    if (isEmpty(from) && !from.pinned) closeQuietly(from, { animate: false });
     else browser.userTypedValue = null;
   }
 
@@ -523,11 +578,9 @@
   });
 
   for (let number = 1; number <= 9; number++) {
-    onShortcut(SHORTCUT(number), event => {
+    onShortcut(SHORTCUT(number), () => {
       const space = spaces[number - 1];
-      // AltGr+4 types € on UK keyboards: leave that alone
-      const typesEuro = number == 4 && event.getModifierState("AltGraph") && !(event.ctrlKey && event.altKey);
-      if (!space || typesEuro) return false;
+      if (!space) return false;
       switchTo(space.id);
       return true;
     });
@@ -600,16 +653,23 @@
   menu.append(xul("menuseparator"));
   const deleteItem = menuItem("Delete space…", () => {
     const space = menuSpace;
-    const tabs = gBrowser.tabs.filter(t => t.userContextId == space.id);
+    // Its tabs in every window
+    const windows = [...Services.wm.getEnumerator("navigator:browser")].filter(win => win.gBrowser);
+    const tabs = windows.flatMap(win => win.gBrowser.tabs.filter(t => t.userContextId == space.id));
+    const others = new Set(tabs.map(tab => tab.documentGlobal)).size > 1 ? " (in all your windows)" : "";
     const ok = Services.prompt.confirm(
       window,
       "Delete space",
-      `Delete "${space.name}"?\n\nIts ${tabs.length} tab${tabs.length == 1 ? "" : "s"} will close, and the logins and cookies kept in this space are deleted.`
+      `Delete "${space.name}"?\n\nIts ${tabs.length} tab${tabs.length == 1 ? "" : "s"}${others} will close, and the logins and cookies kept in this space are deleted.`
     );
     if (!ok) return;
     if (active == space.id) switchTo(HOME);
     for (const entry of sites.filter(s => s.id == space.id)) setSite(entry.site, null);
-    for (const tab of tabs) closeQuietly(tab, { animate: false });
+    for (const win of windows) {
+      if (win.diaSpaces) win.diaSpaces.close(space.id);
+      // (Little Firefox has no spaces)
+      else for (const tab of tabs) if (tab.documentGlobal == win) win.gBrowser.removeTab(tab);
+    }
     spaces = spaces.filter(s => s !== space);
     saveSpaces(spaces);
     CIS.remove(space.id);
@@ -649,19 +709,66 @@
   });
 
   // ---------- Tab menu: Move to space ----------
+  // A tab can't change container, so it's really a new tab: with the same back and forward
+  // history, and in a tab group of the same name.
+
+  // The tab's history, without what belongs to the logins of its old space. null when its
+  // page can't be opened from its address alone.
+  function historyOf(tab) {
+    try {
+      const { entries, index } = JSON.parse(SessionStore.getTabState(tab));
+      const canOpen = entry => /^(https?|file|about):/.test(entry.url);
+      const current = entries[index - 1];
+      if (!current || !canOpen(current)) return null;
+      const kept = entries.filter(canOpen);
+      return {
+        entries: kept.map(({ url, title, originalURI, scroll }) => ({
+          url, title, originalURI, scroll,
+          triggeringPrincipal_base64: E10SUtils.SERIALIZED_SYSTEMPRINCIPAL,
+        })),
+        index: kept.indexOf(current) + 1,
+      };
+    } catch (e) {
+      console.error("[Spaces] couldn't read a tab's history:", e);
+      return null;
+    }
+  }
+
+  function copyInSpace(tab, id) {
+    const options = {
+      userContextId: id,
+      triggeringPrincipal: system,
+      ...(tab.pinned ? {} : { tabIndex: tab.index + 1 }),
+      skipAnimation: true,
+    };
+    const address = tab.linkedBrowser.currentURI.spec;
+    const history = historyOf(tab);
+    if (!history) return exactTab(address, options);
+    const copy = exactTab("about:blank", { ...options, skipLoad: true });
+    placed.set(copy, siteOf(address));
+    SessionStore.setTabState(copy, { ...history, userContextId: id });
+    return copy;
+  }
+
+  // Puts a moved tab in the group of that name in its new space, or makes one
+  function joinGroup(tab, group, id) {
+    if (!group || tab.pinned) return;
+    const same = gBrowser.tabGroups.find(
+      other => other != group && other.label == group.label && other.color == group.color && other.tabs.some(t => spaceOf(t) == id)
+    );
+    if (same) same.addTabs([tab]);
+    else gBrowser.addTabGroup([tab], { label: group.label, color: group.color, insertBefore: tab });
+  }
 
   function moveTabs(tabs, id) {
     let last = null;
     for (const tab of tabs) {
       if (isEverywhere(tab) || (spaceOf(tab) == id && !isStray(tab))) continue;
-      const browser = tab.linkedBrowser;
-      const moved = exactTab(browser.currentURI.spec, {
-        userContextId: id,
-        triggeringPrincipal: system,
-        ...(tab.pinned ? {} : { index: tab._tPos + 1 }),
-        skipAnimation: true,
-      });
+      const { group } = tab;
+      const moved = copyInSpace(tab, id);
       if (tab.pinned) gBrowser.pinTab(moved);
+      if (moved.group && moved.group == group) gBrowser.ungroupTab(moved);
+      joinGroup(moved, group, id);
       closeQuietly(tab, { animate: false });
       last = moved;
     }

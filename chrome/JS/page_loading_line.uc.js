@@ -4,97 +4,129 @@
 //                 looking at loads, like Arc and Dia. It follows the real progress
 //                 where Firefox reports it and creeps forward on its own otherwise, then
 //                 fills up and fades when the page is ready. Switching to a tab that's
-//                 still loading shows its line. Styles: styles/page/loading-line.css.
+//                 still loading shows its line. In a split view each side has its own,
+//                 under its own toolbar. Styles: styles/page/loading-line.css.
 // ==/UserScript==
 
 (function () {
   if (!window.gBrowser) return;
   const tabbox = document.getElementById("tabbrowser-tabbox");
-  if (!tabbox) return;
+  const panels = document.getElementById("tabbrowser-tabpanels");
+  if (!tabbox || !panels) return;
   const { html } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
-  const bar = html("div", { id: "dia-loading-bar" });
-  tabbox.append(bar);
-
   const { STATE_START, STATE_STOP, STATE_IS_NETWORK } = Ci.nsIWebProgressListener;
-  const progress = new WeakMap(); // browser -> how far it has loaded (0-1)
-  let creep = null;
-  let hideTimer = null;
+  const JUST_STARTED = 0.08;
+  const progress = new WeakMap(); // browser -> how far it has loaded (0-1), only while it loads
 
-  function set(p) {
-    bar.style.setProperty("--dia-loading", Math.max(0, Math.min(1, p)));
+  // ---------- The lines ----------
+
+  function makeLine(parent, id) {
+    const bar = html("div", { class: "dia-loading-line", ...(id && { id }) });
+    parent.append(bar);
+    return { bar, browser: null, hideTimer: 0 }; // browser: the one it's showing
   }
+
+  const mainLine = makeLine(tabbox, "dia-loading-bar"); // one page on screen
+  const sideLines = new Map(); // a split view's panel -> its line
+
+  const isSplit = () => panels.hasAttribute("splitview");
+
+  // Which line shows which page now
+  function match() {
+    const wanted = new Map([[mainLine, isSplit() ? null : gBrowser.selectedBrowser]]);
+    for (const [panel, line] of sideLines) {
+      if (panel.isConnected) wanted.set(line, null);
+      else sideLines.delete(panel);
+    }
+    if (isSplit()) {
+      for (const panel of panels.querySelectorAll(":scope > .split-view-panel.split-view-panel-active")) {
+        if (!sideLines.has(panel)) sideLines.set(panel, makeLine(panel));
+        wanted.set(sideLines.get(panel), panel.querySelector("browser"));
+      }
+    }
+    for (const [line, browser] of wanted) {
+      if (line.browser == browser) continue;
+      line.browser = browser;
+      hide(line);
+    }
+    return [...wanted.keys()].filter(line => line.browser);
+  }
+
+  function draw(line) {
+    line.bar.style.setProperty("--dia-loading", Math.min(1, progress.get(line.browser) ?? 0));
+  }
+
+  function hide(line) {
+    clearTimeout(line.hideTimer);
+    line.bar.removeAttribute("loading");
+    line.bar.removeAttribute("done");
+    line.bar.style.setProperty("--dia-loading", 0);
+  }
+
+  // Shows every page on screen that's loading, and keeps the lines moving
+  let creep = 0;
+  function update() {
+    const loading = match().filter(line => progress.has(line.browser));
+    for (const line of loading) {
+      clearTimeout(line.hideTimer);
+      line.bar.removeAttribute("done");
+      line.bar.setAttribute("loading", "");
+      draw(line);
+    }
+    if (!loading.length) {
+      clearInterval(creep);
+      creep = 0;
+    }
+    else creep ||= setInterval(moveOn, 250);
+  }
+
+  // Creep forward, slowing down on the way, so a line never sits still
+  function moveOn() {
+    for (const { browser } of match()) {
+      const p = progress.get(browser);
+      if (p != null) progress.set(browser, p + Math.max(0, 0.9 - p) * 0.06);
+    }
+    update();
+  }
+
+  // ---------- What the pages do ----------
 
   function start(browser) {
-    progress.set(browser, 0.08);
-    if (browser == gBrowser.selectedBrowser) show(browser);
-  }
-
-  function show(browser) {
-    clearTimeout(hideTimer);
-    clearInterval(creep);
-    bar.removeAttribute("done");
-    bar.setAttribute("loading", "");
-    set(progress.get(browser) ?? 0.08);
-    // Creep forward, slowing down as it goes, so it never sits still
-    creep = setInterval(() => {
-      const p = progress.get(browser) ?? 0;
-      const next = p + (0.9 - p) * 0.06;
-      progress.set(browser, next);
-      if (browser == gBrowser.selectedBrowser) set(next);
-    }, 250);
+    progress.set(browser, JUST_STARTED);
+    update();
   }
 
   function finish(browser) {
     progress.delete(browser);
-    if (browser != gBrowser.selectedBrowser) return;
-    clearInterval(creep);
-    if (!bar.hasAttribute("loading")) return;
-    set(1);
-    bar.setAttribute("done", "");
-    hideTimer = setTimeout(() => {
-      bar.removeAttribute("loading");
-      bar.removeAttribute("done");
-      set(0);
-    }, 450);
+    const line = match().find(line => line.browser == browser);
+    if (line?.bar.hasAttribute("loading")) {
+      line.bar.style.setProperty("--dia-loading", 1);
+      line.bar.setAttribute("done", "");
+      clearTimeout(line.hideTimer);
+      line.hideTimer = setTimeout(() => hide(line), 450);
+    }
+    update();
   }
 
-  function hideNow() {
-    clearInterval(creep);
-    clearTimeout(hideTimer);
-    bar.removeAttribute("loading");
-    bar.removeAttribute("done");
-    set(0);
-  }
-
-  // Only the page you're looking at (Firefox gives these for the selected tab)
-  gBrowser.addProgressListener({
-    QueryInterface: ChromeUtils.generateQI(["nsIWebProgressListener", "nsISupportsWeakReference"]),
-    onStateChange(webProgress, request, flags) {
+  gBrowser.addTabsProgressListener({
+    onStateChange(browser, webProgress, request, flags) {
       if (!webProgress?.isTopLevel || !(flags & STATE_IS_NETWORK)) return;
-      const browser = gBrowser.selectedBrowser;
       if (flags & STATE_START) start(browser);
       else if (flags & STATE_STOP) finish(browser);
     },
-    onProgressChange(webProgress, request, curSelf, maxSelf, curTotal, maxTotal) {
-      if (!webProgress?.isTopLevel || !(maxTotal > 0)) return;
-      const browser = gBrowser.selectedBrowser;
-      const p = Math.max(progress.get(browser) ?? 0, (curTotal / maxTotal) * 0.95);
-      progress.set(browser, p);
-      if (bar.hasAttribute("loading") && !bar.hasAttribute("done")) set(p);
+    onProgressChange(browser, webProgress, request, curSelf, maxSelf, curTotal, maxTotal) {
+      if (!webProgress?.isTopLevel || !(maxTotal > 0) || !progress.has(browser)) return;
+      progress.set(browser, Math.max(progress.get(browser), (curTotal / maxTotal) * 0.95));
+      const line = match().find(line => line.browser == browser);
+      if (line) draw(line);
     },
-    onLocationChange() {},
-    onStatusChange() {},
-    onSecurityChange() {},
-    onContentBlockingEvent() {},
   });
 
-  // Switching tabs: show the new tab's own loading, or nothing
-  gBrowser.tabContainer.addEventListener("TabSelect", () => {
-    const tab = gBrowser.selectedTab;
-    if (tab.hasAttribute("busy")) show(tab.linkedBrowser);
-    else hideNow();
-  });
+  // Another tab, or a split view opened, closed or changed: the lines of what's on screen now
+  gBrowser.tabContainer.addEventListener("TabSelect", update);
+  for (const type of ["TabSplitViewActivate", "TabSplitViewDeactivate"]) window.addEventListener(type, update);
+  new MutationObserver(update).observe(panels, { attributes: true, attributeFilter: ["splitview"] });
 })();

@@ -20,7 +20,7 @@ const BY_SITE = [
   [/(^|\.)(youtube\.com|youtu\.be)$/, ["si", "feature", "pp", "embeds_referring_euri", "source_ve_path"]],
   [/(^|\.)(spotify\.com)$/, ["si", "context", "nd", "dlsi"]],
   [/(^|\.)(x\.com|twitter\.com)$/, ["s", "t", "ref_src", "ref_url"]],
-  [/(^|\.)instagram\.com$/, ["igsh", "igshid", "img_index"]],
+  [/(^|\.)instagram\.com$/, ["igsh", "igshid"]],
   [/(^|\.)tiktok\.com$/, ["_t", "_r", "is_from_webapp", "sender_device", "is_copy_url", "share_app_id", "share_link_id"]],
   [/(^|\.)reddit\.com$/, ["share_id", "rdt"]],
   [/(^|\.)(amazon\.[a-z.]+)$/, ["ref", "ref_", "pd_rd_w", "pd_rd_wg", "pd_rd_r", "pd_rd_i", "pf_rd_p", "pf_rd_r", "content-id", "linkCode", "tag", "crid", "sprefix", "qid", "sr", "dib", "dib_tag"]],

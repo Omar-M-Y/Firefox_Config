@@ -12,7 +12,7 @@
 
 (function () {
   if (!window.gBrowser) return;
-  const { xul, addToTabMenu, addCommands, onShortcut, shortcutLabel, siteOf } = ChromeUtils.importESModule(
+  const { xul, showMessage, addToTabMenu, addCommands, onShortcut, shortcutLabel, siteOf } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -62,6 +62,7 @@
     const tabs = looseTabs();
     if (tabs.length < MIN_TABS) {
       log(`only ${tabs.length} loose tab(s), nothing to tidy`);
+      showMessage(`Tidying needs at least ${MIN_TABS} loose tabs`);
       return;
     }
 
@@ -83,6 +84,7 @@
         .filter(c => c.length >= 2);
       if (!clusters.length) {
         log("no topics with more than one tab, nothing grouped");
+        showMessage("No tabs that belong together");
         return;
       }
 
@@ -103,6 +105,7 @@
       lastTidy = { groups, at: Date.now() };
     } catch (e) {
       console.error("[Tidy tabs] couldn't tidy:", e);
+      showMessage("Couldn't tidy the tabs");
     } finally {
       try { manager?.terminateProcess?.(); } catch (e) {}
       document.documentElement.removeAttribute("dia-tidying");

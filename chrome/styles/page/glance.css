@@ -14,6 +14,12 @@
     background-color: rgb(0 0 0 / var(--dia-glance-dim));
     animation: dia-glance-dim-in var(--dur-micro) var(--ease-micro) both;
 
+    /* over one side of a split view: narrower, with room for the buttons */
+    &[in-split]
+    {
+        --dia-glance-width: calc(100% - 100px);
+    }
+
     &[closing]
     {
         animation: dia-glance-dim-out var(--dur-micro) var(--ease-micro) both;

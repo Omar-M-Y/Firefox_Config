@@ -5,13 +5,14 @@
 //                 after the window is ready and then repaints it, so while that
 //                 extension is on, the screen waits until its colours have arrived and
 //                 settled (at most MAX_WAIT_MS), instead of showing Firefox's own light
-//                 colours for a moment.
+//                 colours for a moment. In a private window it only waits if you let that
+//                 extension run in private windows.
 // ==/UserScript==
 
 (function () {
   const root = document.documentElement;
   if (root.id != "main-window") return;
-  const { whenReady } = ChromeUtils.importESModule(
+  const { whenReady, isPrivate } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -29,6 +30,7 @@
 
   async function adaptiveIsOn() {
     try {
+      if (isPrivate && !WebExtensionPolicy.getByID(ADAPTIVE_ID)?.privateBrowsingAllowed) return false;
       const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
       const addon = await AddonManager.getAddonByID(ADAPTIVE_ID);
       return !!addon?.isActive;

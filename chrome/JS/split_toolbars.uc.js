@@ -17,7 +17,7 @@
   if (!window.gBrowser) return;
   const panels = document.getElementById("tabbrowser-tabpanels");
   if (!panels) return;
-  const { html, siteOf, pictureOfPage, onClose } = ChromeUtils.importESModule(
+  const { html, xul, siteOf, pictureOfPage, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -188,6 +188,46 @@
     if (inSplit() && !document.hidden) tintSoon(0);
   }, 2500);
 
+  // ---------- The main toolbar's buttons ----------
+  // That toolbar is tucked away while you're in a split, so these go beside the window
+  // buttons, and back to their own place afterwards
+  const TOOLS = ["dia-media", "downloads-button", "unified-extensions-button", "PanelUI-button"];
+  const tools = xul("hbox", { id: "dia-split-tools" });
+  document.querySelector("#TabsToolbar .titlebar-buttonbox-container")?.before(tools);
+  let places = []; // { button, parent, next }: where each came from
+
+  function moveTools(split) {
+    if (!tools.isConnected || split == places.length > 0) return;
+    if (split) {
+      for (const id of TOOLS) {
+        const button = document.getElementById(id);
+        if (!button?.closest("#nav-bar")) continue; // you took it off, or put it elsewhere
+        places.push({ button, parent: button.parentNode, next: button.nextSibling });
+        tools.append(button);
+      }
+      return;
+    }
+    // The last one first: its neighbour is in place again by then
+    for (const { button, parent, next } of places.reverse()) {
+      parent.insertBefore(button, next?.parentNode == parent ? next : null);
+    }
+    places = [];
+  }
+
+  // Ctrl+D: the bookmark's box opens from the address of the side you're on (the star is in
+  // the hidden toolbar, and the box closed at once)
+  const star = Object.getOwnPropertyDescriptor(BookmarkingUI, "anchor");
+  if (star?.get) {
+    Object.defineProperty(BookmarkingUI, "anchor", {
+      configurable: true,
+      enumerable: true,
+      get() {
+        const address = inSplit() && panels.querySelector(".split-view-panel.deck-selected > .dia-pane-bar > .dia-pane-address");
+        return address || star.get.call(this);
+      },
+    });
+  }
+
   let queued = false;
   function refresh() {
     if (queued) return;
@@ -210,6 +250,7 @@
       for (const panel of panels.querySelectorAll(".split-view-panel")) fill(panel);
       // The main toolbar row is tucked away while you're in a split
       document.documentElement.toggleAttribute("dia-split", !!gBrowser.selectedTab?.splitview);
+      moveTools(inSplit());
       if (gBrowser.selectedTab?.splitview) tintSoon();
     });
   }

@@ -7,6 +7,7 @@
 //                 with a glow in the colour of your space at the end where the spaces are.
 //                 The picture moves only in the window you're using. Turning on another
 //                 theme keeps the page's colour, so the new picture goes straight behind it.
+//                 Little Firefox has it too, behind its one row.
 //                   How strong:  --dia-blend-... in styles/settings.css
 //                   On or off:   "theme blend" in the command bar, or dia.theme-blend
 //                 The look itself: styles/toolbar/theme-blend.css. Themes with only
@@ -67,7 +68,20 @@
     AddonManager.removeAddonListener(extensions);
   });
 
-  if (isMini || isPrivate) return; // no tab bar, and private windows should look private
+  if (isPrivate) return; // private windows should look private
+
+  // A mini window has no loading screen, so your whole theme would show until the extension
+  // has painted. It starts with the colours of the window you used last instead.
+  Object.defineProperty(window, "diaPageColours", { get: () => pageColours });
+  if (isMini) {
+    const { BrowserWindowTracker } = ChromeUtils.importESModule("resource:///modules/BrowserWindowTracker.sys.mjs");
+    const last = BrowserWindowTracker.orderedWindows.find(win => win != window && win.diaPageColours);
+    if (last) {
+      const colours = { ...last.diaPageColours, window: windowId };
+      colours.wrappedJSObject = colours; // (Firefox reads the theme through this)
+      Services.obs.notifyObservers(colours, THEME_CHANGED);
+    }
+  }
 
   // ---------- The theme's pictures ----------
 

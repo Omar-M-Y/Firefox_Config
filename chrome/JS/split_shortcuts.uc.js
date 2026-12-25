@@ -1,24 +1,25 @@
 // ==UserScript==
 // @name           Split view shortcuts
 // @description    Arc-style keyboard shortcuts for Firefox's own split view (Cmd on a Mac):
-//                   Ctrl+Shift+=  split: the current tab and a new one side by side. The
+//                   Ctrl+Alt+=    split: the current tab and a new one side by side. The
 //                                 new side lists your open tabs to pick from, or type
 //                                 an address in the toolbar.
-//                   Ctrl+Shift+-  unsplit: back to two separate tabs
+//                   Ctrl+Alt+-    unsplit: back to two separate tabs
 //                   Ctrl+Shift+\  swap the two sides
 //                   Ctrl+Alt+Left / Right  move between the two sides
+//                 (Not Ctrl+Shift+= as in Arc: that's Ctrl and +, which zooms.)
 //                 Delete this file to remove the shortcuts (split view itself stays).
 // ==/UserScript==
 
 (function () {
   if (!window.gBrowser) return;
-  const { addCommands, onShortcut, shortcutLabel } = ChromeUtils.importESModule(
+  const { addCommands, onShortcut, shortcutLabel, showMessage } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
   // The texts in the menus follow these
-  const SPLIT = "Ctrl+Shift+=";
-  const UNSPLIT = "Ctrl+Shift+-";
+  const SPLIT = "Ctrl+Alt+=";
+  const UNSPLIT = "Ctrl+Alt+-";
   const SWAP = "Ctrl+Shift+\\";
   const GO_LEFT = "Ctrl+Alt+Left";
   const GO_RIGHT = "Ctrl+Alt+Right";
@@ -26,6 +27,10 @@
   function split() {
     const tab = gBrowser.selectedTab;
     if (!tab || tab.splitview) return;
+    if (tab.pinned) {
+      showMessage("Pinned tabs can't be split");
+      return;
+    }
     // Firefox's own "new split view" command: opens a tab listing your open tabs
     // beside the current one.
     BrowserCommands.addTabSplitView();

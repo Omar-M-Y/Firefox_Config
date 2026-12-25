@@ -92,6 +92,7 @@
     ["Command bar", "commandbar.uc.js", () => {
       yes(window.BrowserCommands?.__commandBarWrapped, "BrowserCommands.openTab isn't taken over");
       yes(window.openLocation?.__commandBar, "Ctrl+L isn't taken over");
+      yes(window.gURLBar?.controller?.whereToOpen?.__commandBar, "what you pick can't open in a new tab");
       fn(window.gURLBar, "search", "select", "handleRevert");
       fn(gURLBar.view, "autoOpen", "close");
     }],
@@ -117,6 +118,10 @@
       yes($("dia-spaces").childElementCount, "there are no dots");
       fn(gBrowser, "addTab", "hideTab", "showTab", "pinTab", "unpinTab");
       fn(window.SessionStore, "getCustomTabValue", "setCustomTabValue", "deleteCustomTabValue");
+    }],
+    ["Pinned tabs spring", "tabs_pins.uc.js", () => {
+      exists("pinned-tabs-container", "tabbrowser-arrowscrollbox");
+      fn(gBrowser, "pinTab", "unpinTab");
     }],
     ["Sidebar resizing", "page_sidebar.uc.js", () => exists("sidebar-splitter", "sidebar-box")],
     ["Small animations", "small_animations.uc.js", () => exists("star-button", "reload-button", "tabbrowser-tabpanels")],

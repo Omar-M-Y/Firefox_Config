@@ -46,7 +46,7 @@
   }
 
   function open(tile, behind) {
-    const inNewTab = Services.prefs.getBoolPref("browser.urlbar.openintab", false);
+    const inNewTab = window.diaOpensInNewTab?.(); // (commandbar.uc.js)
     if (behind) {
       openTrustedLinkIn(tile.url, "tab", { inBackground: true });
       return;

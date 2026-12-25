@@ -1,7 +1,9 @@
 /* ==================== Split view ====================
    Each side is its own card with a toolbar on top: back, forward, reload, the address, and
    swap / open as its own tab / close (JS/split_toolbars.uc.js). The side you're on has a faint
-   outline and a brighter toolbar. (Its tabs: tabs/split-tabs.css) */
+   outline and a brighter toolbar. The buttons you'd miss from the main toolbar (media player,
+   downloads, extensions, menu) are beside the window buttons meanwhile.
+   (Its tabs: tabs/split-tabs.css) */
 
 /* ---------- The main toolbar row, tucked away while split ----------
    Hidden without removing it, so the command bar (which floats on its own) still
@@ -20,6 +22,28 @@
     #urlbar[commandbar]
     {
         visibility: visible !important;
+    }
+}
+
+/* Its buttons in the tab bar, which stays as tall as it was */
+#dia-split-tools
+{
+    display: flex;
+    align-items: center;
+    align-self: center;
+    flex: none;
+    height: 0;
+    margin-inline: 4px 2px;
+
+    > *
+    {
+        flex: none;
+        margin-block: 0 !important;
+    }
+
+    &:empty
+    {
+        display: none;
     }
 }
 
@@ -56,6 +80,28 @@
 {
     outline: 1.5px solid color-mix(in srgb, currentColor 22%, transparent) !important;
     border-radius: var(--dia-radius) !important;
+}
+
+/* A video in full screen: only the video */
+:root[inDOMFullscreen] #tabbrowser-tabpanels[splitview] > .split-view-panel.split-view-panel-active
+{
+    border-radius: 0 !important;
+
+    > .dia-pane-bar
+    {
+        display: none;
+    }
+
+    > .browserContainer
+    {
+        margin-top: 0 !important;
+        border-radius: 0 !important;
+    }
+
+    &::after
+    {
+        outline: none !important;
+    }
 }
 
 /* ---------- The toolbar ---------- */

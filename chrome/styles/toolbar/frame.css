@@ -33,6 +33,31 @@
     padding: 0 var(--dia-frame-gap) var(--dia-frame-gap) !important;
 }
 
+/* Full screen: nothing round the page. (On a Mac, a full-screen window keeps its toolbar, so
+   there it's only for a page that fills the screen by itself, like a video.) */
+:root[inDOMFullscreen]
+{
+    --dia-frame-gap: 0px !important;
+
+    & #tabbrowser-tabbox
+    {
+        border-radius: 0 !important;
+    }
+}
+
+@media not (-moz-platform: macos)
+{
+    :root[inFullscreen]
+    {
+        --dia-frame-gap: 0px !important;
+
+        & #tabbrowser-tabbox
+        {
+            border-radius: 0 !important;
+        }
+    }
+}
+
 /* Themes with a picture, also animated ones: Firefox paints the picture behind the tab bar, so
    the frame is see-through there, with a light shade */
 #main-window[lwtheme-image]:not([theme-image-in-toolbox])

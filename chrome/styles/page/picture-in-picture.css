@@ -19,7 +19,7 @@
     --natsumi-mat-hz-background: rgba(255, 255, 255, 0.8);
     --natsumi-mat-hz-backdrop: saturate(3) contrast(2) blur(100px);
     --natsumi-mat-hz-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-    --natsumi-mat-hz-border: 2px solid rgba(20, 20, 20, 0.1);
+    --natsumi-mat-hz-border: 2px solid transparent;
     --natsumi-mat-hz-border-thin: 1px solid rgba(20, 20, 20, 0.1);
 
     /* Material: Tinted Haze */
@@ -29,20 +29,19 @@
     --natsumi-button-hover-color: rgba(0, 0, 0, 0.1);
     --natsumi-button-active-color: var(--natsumi-colors-secondary);
     --natsumi-sdl2-button-active-color: light-dark(color-mix(in srgb, var(--natsumi-colors-primary) 70%, black), color-mix(in srgb, var(--natsumi-primary-color) 70%, white));
-    --natsumi-sdl2-haze-button-idle-color: color-mix(in srgb, var(--natsumi-sdl2-haze-button-context-color, white) 50%, transparent);
-    --natsumi-sdl2-haze-button-idle-shadow: inset 0 0 2px rgba(0, 0, 0, 0.1), 0 0 2px rgba(0, 0, 0, 0.3);
+    /* Changed from Natsumi: flat. No lighter square behind each icon, and no lighter edge round
+       the glass (it's see-through, so the glass shows there too) */
+    --natsumi-sdl2-haze-button-idle-color: transparent;
+    --natsumi-sdl2-haze-button-idle-shadow: none;
     --natsumi-sdl2-haze-button-hover-color: rgba(0, 0, 0, 0.1);
     --natsumi-sdl2-haze-button-active-color: var(--natsumi-primary-color);
 
     @media (prefers-color-scheme: dark) {
       --natsumi-mat-hz-background: rgba(0, 0, 0, 0.8);
-      --natsumi-mat-hz-border: 2px solid rgba(235, 235, 235, 0.1);
       --natsumi-mat-hz-border-thin: 1px solid rgba(235, 235, 235, 0.1);
       --natsumi-mat-th-background: color-mix(in srgb, var(--natsumi-colors-secondary) 30%, rgba(0, 0, 0, 0.8));
       --natsumi-button-hover-color: rgba(255, 255, 255, 0.1);
       --natsumi-button-active-color: color-mix(in srgb, var(--natsumi-primary-color) 70%, black);
-      --natsumi-sdl2-haze-button-idle-color: color-mix(in srgb, var(--natsumi-sdl2-haze-button-context-color, rgba(255, 255, 255, 0.25)) 40%, transparent);
-      --natsumi-sdl2-haze-button-idle-shadow: inset 0 0 2px rgba(255, 255, 255, 0.2), 0 0 2px rgba(0, 0, 0, 0.3);
       --natsumi-sdl2-haze-button-hover-color: rgba(255, 255, 255, 0.2) !important;
       --natsumi-sdl2-haze-button-active-color: var(--natsumi-sdl2-button-active-color);
     }
@@ -174,12 +173,9 @@
 
       &::before {
         content: "";
-        width: 32px;
-        height: 32px;
+        inset: -2px; /* the whole button lights up under the mouse, not a square inside it */
         position: absolute;
         border-radius: var(--dia-radius);
-        left: 2px;
-        top: 2px;
         background-image: inherit;
         background-size: 16px;
         background-repeat: no-repeat;
@@ -294,62 +290,53 @@
         display: flex !important;
       }
 
+      /* Progress and volume: a thin line, thicker and with a knob under the mouse or while
+         dragging. The bar itself is 16px high, so there's room to grab it. */
       #scrubber, #audio-scrubber {
+        --bar: 3px;
+        --knob: 0; /* 0: hidden, 1: full size */
+        height: 16px !important;
         margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
 
-        /*noinspection CssInvalidFunction*/
-        &::-moz-range-progress {
-          background: light-dark(var(--natsumi-colors-primary), var(--natsumi-primary-color)) !important;
+        &:is(:hover, :active, :focus-visible) {
+          --bar: 7px;
+          --knob: 1;
         }
 
-        /*noinspection CssInvalidFunction*/
+        &::-moz-range-track, &::-moz-range-progress {
+          height: var(--bar) !important;
+          border-radius: 4px !important;
+          transition: height 0.15s ease !important;
+        }
+
         &::-moz-range-track {
-          background-color: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1)) !important;
+          background: rgba(255, 255, 255, 0.25) !important;
+          box-shadow: 0 0 3px rgba(0, 0, 0, 0.4) !important; /* so it can be seen on a white video */
         }
 
-        /*noinspection CssInvalidFunction*/
+        &::-moz-range-progress {
+          background: var(--natsumi-primary-color) !important;
+        }
+
         &::-moz-range-thumb {
-          background-color: light-dark(var(--natsumi-colors-primary), var(--natsumi-primary-color)) !important;
-          width: 12px !important;
-          height: 12px !important;
+          width: 14px !important;
+          height: 14px !important;
           border: none !important;
+          border-radius: 50% !important;
+          background-color: white !important;
+          opacity: 1 !important;
+          transform: scale(var(--knob)) !important;
+          transition: transform 0.15s ease !important;
         }
       }
 
       #scrubber {
         opacity: 1 !important;
-        width: calc(100% - 4px) !important;
-        height: 6px !important;
-        padding: 0 !important;
-        border: var(--natsumi-material-border) !important;
-        background-color: var(--natsumi-material-background) !important;
-        backdrop-filter: var(--natsumi-material-backdrop) !important;
-        box-shadow: var(--natsumi-material-shadow) !important;
-
-        &::-moz-range-track {
-          height: 6px !important;
-          border-radius: 5px !important;
-          background: transparent !important;
-        }
-
-        &::-moz-range-progress {
-          height: 6px !important;
-          border-radius: 3px 0 0 3px !important;
-          width: 100px !important;
-        }
-
-        &::-moz-range-thumb {
-          border: 4px solid var(--natsumi-material-background) !important;
-          backdrop-filter: var(--natsumi-material-backdrop) !important;
-        }
-      }
-
-      #audio-scrubber {
-        &::-moz-range-thumb {
-          width: 8px !important;
-          height: 8px !important;
-          opacity: 1 !important;
-        }
+        width: 100% !important;
+        margin-block: -3px !important; /* the row stays as high as before */
       }
 
       /*noinspection CssInvalidFunction*/
@@ -385,6 +372,11 @@
             background-color: var(--natsumi-sdl2-haze-button-active-color) !important;
           }
         }
+      }
+
+      /* The speed choices keep their shape: they have no glass of their own */
+      .playback-rate-preset {
+        --natsumi-sdl2-haze-button-idle-color: rgba(255, 255, 255, 0.5);
       }
 
       .controls-bottom-upper {

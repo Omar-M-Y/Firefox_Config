@@ -4,7 +4,10 @@
 //                 Mac) opens a small centred window ready for typing, and links clicked
 //                 in other apps open in one too. The button at the right of its toolbar
 //                 ("Open in Firefox", or Ctrl+O / Cmd+O) moves the page into your main
-//                 window as a tab; Esc closes the mini window.
+//                 window as a tab; Esc closes the mini window. While you're typing in the
+//                 page it asks for a second Esc, so one can't throw your text away.
+//                 Sites you gave a space ("Always open (site) in Work") open with that
+//                 space's logins here too.
 //                 Its address bar shows only the site ("example.com") and opens out to the
 //                 full address when you hover over it or click it (toolbar_site_name.uc.js).
 //                 Styled by styles/windows/mini-window.css.
@@ -20,9 +23,12 @@
   const HEIGHT = 680;
 
   if (!window.gBrowser) return;
-  const { isMini, isPrivate, xul, addCommands, onShortcut, shortcutLabel, whenReady } = ChromeUtils.importESModule(
+  const { isMini, isPrivate, xul, addCommands, onShortcut, shortcutLabel, whenReady, onClose, showMessage, siteOf, readList } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
+  const { pageStarting, spaceForSite } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/site_spaces.sys.mjs"
+  );
 
   const { BrowserWindowTracker } = ChromeUtils.importESModule(
     "resource:///modules/BrowserWindowTracker.sys.mjs"
@@ -40,8 +46,42 @@
       AppConstants.BROWSER_CHROME_URL,
       NAME_PREFIX + Date.now(),
       `chrome,dialog=no,all,width=${width},height=${height},left=${left},top=${top}`,
-      url || "about:blank"
+      ...pageToOpen(url)
     );
+  }
+
+  // What a new window is told to open: just the address, or for a site with a space of its
+  // own also that space (the 6th) and who asks for it (the 9th: Firefox itself)
+  function pageToOpen(url) {
+    const space = url && !isPrivate ? spaceForSite(siteOf(url)) : null;
+    if (!space) return [url || "about:blank"];
+    return [url, null, null, null, false, space, null, null, Services.scriptSecurityManager.getSystemPrincipal()];
+  }
+
+  // The same for an address you type in a mini window: opened again in its space
+  function watchSites() {
+    const watcher = {
+      observe(channel) {
+        try {
+          if (!(channel instanceof Ci.nsIChannel)) return;
+          const space = spaceForSite(siteOf(channel.URI));
+          const page = space == null ? null : pageStarting(channel, window);
+          if (!page || page.tab.userContextId == space) return;
+          if (siteOf(page.browser.currentURI) == siteOf(page.uri)) return; // already on that site
+          channel.cancel(Cr.NS_BINDING_ABORTED);
+          const options = page.optionsFor(space);
+          setTimeout(() => {
+            const old = page.tab;
+            gBrowser.selectedTab = gBrowser.addTab(page.uri.spec, options);
+            if (old.isConnected && !old.closing) gBrowser.removeTab(old);
+          }, 0);
+        } catch (e) {
+          console.error("[Little Firefox] couldn't check a page's space:", e);
+        }
+      },
+    };
+    Services.obs.addObserver(watcher, "http-on-modify-request");
+    onClose(() => Services.obs.removeObserver(watcher, "http-on-modify-request"));
   }
 
   // Moves the current page into the most recent normal window (or a new one).
@@ -62,8 +102,11 @@
         return;
       }
     }
-    // No normal window open (or the move failed): turn this page into one.
-    gBrowser.replaceTabWithWindow(tab);
+    // No normal window open (or the move failed): a new one, which takes the tab. (Firefox's
+    // replaceTabWithWindow does nothing for a window's only tab.)
+    const args = Cc["@mozilla.org/array;1"].createInstance(Ci.nsIMutableArray);
+    args.appendElement(tab);
+    BrowserWindowTracker.openWindow({ private: isPrivate, args });
   }
 
   function addMoveButton() {
@@ -97,6 +140,46 @@
     run: () => openMini(),
   }]);
 
+  // Esc in a text box of the page: the first one only says that the next one closes the
+  // window. (Firefox knows whether a text box has the keyboard, in whatever part of the page.)
+  const ESC_AGAIN_MS = 2500;
+  let escAt = 0;
+  function stillTyping() {
+    if (document.activeElement != gBrowser.selectedBrowser) return false;
+    const { IMEStatus, IME_STATUS_DISABLED } = window.windowUtils;
+    if (IMEStatus == IME_STATUS_DISABLED || Date.now() - escAt < ESC_AGAIN_MS) return false;
+    escAt = Date.now();
+    showMessage("Press Esc again to close");
+    return true;
+  }
+
+  // Esc closes the find bar, wherever the keyboard is
+  function closeFindBar() {
+    const bar = gBrowser.isFindBarInitialized(gBrowser.selectedTab) && gBrowser.getCachedFindBar(gBrowser.selectedTab);
+    if (!bar || bar.hidden) return false;
+    bar.close();
+    return true;
+  }
+
+  // The colour of the page's space, as in the main window: a tint, or the glow next to your
+  // theme's picture (styles/toolbar/theme-blend.css). A container that isn't a space counts
+  // as Home there, so here too.
+  function showSpaceColour() {
+    const { ContextualIdentityService } = ChromeUtils.importESModule(
+      "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs"
+    );
+    const spaces = readList("dia.spaces");
+    const id = gBrowser.selectedTab.userContextId;
+    const colour = id && spaces.some(space => space.id == id)
+      ? ContextualIdentityService.getPublicIdentityFromId(id)?.color
+      : spaces.find(space => space.id == 0)?.color;
+    const root = document.documentElement;
+    root.setAttribute("dia-space-color", colour || "toolbar");
+    // (the glow is on the side where the main window has its spaces)
+    const right = Services.prefs.getStringPref("dia.spaces.place", "left") == "right";
+    root.style.setProperty("--dia-blend-glow", right ? "100%" : "0%");
+  }
+
   function init() {
     onShortcut(SHORTCUT, () => openMini());
     // In a mini window, Ctrl+O / Cmd+O moves the page to the main window (as in
@@ -117,12 +200,20 @@
           window.fullScreen ||
           (gURLBar.focused && gURLBar.valueIsTyped && gURLBar.value) || // typing an address: Esc undoes it first
           gURLBar.view?.isOpen ||
-          document.querySelector("panel[panelopen], menupopup[open]")
+          document.querySelector("panel[panelopen], menupopup[open]") ||
+          event.target.closest?.("findbar") || // closes itself
+          closeFindBar() ||
+          stillTyping()
         ) {
           return;
         }
         window.close();
       });
+      if (!isPrivate) {
+        watchSites();
+        showSpaceColour();
+        gBrowser.tabContainer.addEventListener("TabSelect", showSpaceColour);
+      }
     }
 
     if (isMini) {

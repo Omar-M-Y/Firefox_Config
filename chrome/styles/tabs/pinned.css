@@ -1,6 +1,13 @@
 /* ==================== Pinned tabs ====================
    Floating rounded squares, not attached to the toolbar. The selected one gets the toolbar's
-   colour and a soft shadow. */
+   colour and a soft shadow. They spring when you pin, unpin or close one (JS/tabs_pins.uc.js). */
+:root
+{
+    /* The space round a square. The square is that much smaller than a tab, so pinning one
+       doesn't make the tab bar taller. */
+    --dia-pin-gap: 2px;
+}
+
 #pinned-tabs-container:not(:empty)
 {
     margin-inline-end: 4px !important;
@@ -13,8 +20,8 @@
     .tab-background
     {
         clip-path: none !important;
-        margin-inline: 0px !important;
-        margin-block: 5px !important;
+        margin: var(--dia-pin-gap) !important;
+        min-height: calc(var(--tab-min-height) - 2 * var(--dia-pin-gap)) !important;
         border-radius: var(--dia-radius) !important;
     }
 
@@ -22,5 +29,24 @@
     {
         box-shadow: 0 1px 3px rgb(0 0 0 / 0.25),
                     0 0 0 1px color-mix(in srgb, currentColor 10%, transparent) !important;
+    }
+}
+
+/* A closed pinned tab, shrinking away */
+.dia-pin-copy
+{
+    position: fixed;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    border-radius: var(--dia-radius);
+    pointer-events: none;
+
+    > img
+    {
+        width: 16px;
+        height: 16px;
+        -moz-context-properties: fill;
+        fill: currentColor;
     }
 }

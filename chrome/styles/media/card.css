@@ -106,19 +106,28 @@
 }
 
 /* The artwork (or a picture of the page) is part of the card: it fills the top right and
-   melts into the card's colour to the left and below. Click it to go to the tab. */
+   melts into the card's colour to the left and down to the progress line, where it ends.
+   Click it to go to the tab. */
 .dia-media-card-artbox
 {
     position: absolute;
-    inset: 0 0 auto auto;
+    inset: 0 0 anchor(--dia-media-line center) auto;
     z-index: -1;
     width: 88%;
-    height: 146px;
     overflow: clip;
     cursor: pointer;
     mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.55) 35%, black 65%),
-                linear-gradient(to top, transparent 12%, rgb(0 0 0 / 0.3) 42%, black 82%);
+                linear-gradient(to top, rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.3) 40%, black 82%);
     mask-composite: intersect;
+
+    /* no progress line (a live stream): it fades out by itself */
+    .dia-media-card[no-seek] &
+    {
+        inset: 0 0 auto auto;
+        height: 146px;
+        mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.55) 35%, black 65%),
+                    linear-gradient(to top, transparent 12%, rgb(0 0 0 / 0.3) 42%, black 82%);
+    }
 }
 
 .dia-media-card-art

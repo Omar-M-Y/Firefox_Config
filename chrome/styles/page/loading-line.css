@@ -1,7 +1,7 @@
 /* ==================== Loading line ====================
    The thin line along the top of the page while it loads (JS/page_loading_line.uc.js), in the
-   accent colour with a soft glow. */
-#dia-loading-bar
+   accent colour with a soft glow. In a split view, one under each side's toolbar. */
+.dia-loading-line
 {
     position: absolute;
     top: 0;
@@ -17,6 +17,11 @@
     box-shadow: 0 0 6px color-mix(in srgb, var(--dia-accent) 60%, transparent);
     opacity: 0;
     transition: transform var(--dur-panel) var(--ease-micro), opacity var(--dur-ui) var(--ease-micro);
+
+    .split-view-panel > &
+    {
+        top: var(--dia-pane-bar-height);
+    }
 
     &[loading]
     {

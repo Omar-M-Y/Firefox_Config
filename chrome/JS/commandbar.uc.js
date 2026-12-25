@@ -13,23 +13,28 @@
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
-  const OPENINTAB = "browser.urlbar.openintab";
-  // Remembers your own openintab value while the bar is open, so it can be put back
-  // even if Firefox closes with the bar open.
-  const SAVED = "uc.commandbar.savedOpenintab";
-
   function init() {
     const urlbar = window.gURLBar;
     const commands = window.BrowserCommands;
     if (!urlbar || !commands || commands.__commandBarWrapped) return;
 
-    // Put back openintab if a previous session ended with the bar open.
-    if (Services.prefs.prefHasUserValue(SAVED)) {
-      Services.prefs.setBoolPref(OPENINTAB, Services.prefs.getBoolPref(SAVED));
-      Services.prefs.clearUserPref(SAVED);
-    }
-
     let isOpen = false;
+    let forNewTab = false; // opened with + or Ctrl+T: what you pick opens in a new tab
+
+    // Firefox asks this for everything you pick, with the mouse or with Enter. (Its setting
+    // "browser.urlbar.openintab" does the same, but for all windows at once.)
+    const { controller } = urlbar;
+    const whereToOpen = controller.whereToOpen;
+    controller.whereToOpen = function (event) {
+      const where = whereToOpen.call(this, event);
+      if (!isOpen || !forNewTab) return where;
+      if (where == "tab") return "current"; // Alt+Enter: the other way round
+      return where == "current" && !gBrowser.selectedTab.isEmpty ? "tab" : where;
+    };
+    controller.whereToOpen.__commandBar = true; // for update_check.uc.js
+    // The tiles ask this (commandbar_tiles.uc.js)
+    window.diaOpensInNewTab = () => isOpen && forNewTab;
+
     const urlbarElement = () => urlbar.textbox || document.getElementById("urlbar");
 
     // Closing animation: the bar stays floating with [commandbar-closing] for the
@@ -56,9 +61,7 @@
     }
 
     function open() {
-      // While open, whatever is picked opens in a new tab.
-      Services.prefs.setBoolPref(SAVED, Services.prefs.getBoolPref(OPENINTAB, false));
-      Services.prefs.setBoolPref(OPENINTAB, true);
+      forNewTab = true;
       show();
       try {
         urlbar.search(""); // empty bar, focused, suggestions shown
@@ -71,6 +74,7 @@
     function close() {
       if (!isOpen) return;
       isOpen = false;
+      forNewTab = false;
       document.documentElement.removeAttribute("commandbar-open"); // page un-dims now
       const time = cssTime("--dur-micro");
       if (time > 0) {
@@ -78,10 +82,6 @@
         closingTimer = setTimeout(finishClosing, time);
       } else {
         finishClosing();
-      }
-      if (Services.prefs.prefHasUserValue(SAVED)) {
-        Services.prefs.setBoolPref(OPENINTAB, Services.prefs.getBoolPref(SAVED));
-        Services.prefs.clearUserPref(SAVED);
       }
     }
 
@@ -156,7 +156,7 @@
     // address, selected, to edit or replace. Unlike + / Ctrl+T, what you pick opens
     // in this tab. Pressing it again closes the bar.
     function openEdit(event) {
-      show(); // (openintab is left as it is, so results open in this tab)
+      show();
       try { urlbar.handleRevert(); } catch (e) {} // the page's own address
       urlbar.select();
       try { urlbar.view.autoOpen({ event }); } catch (e) {}
@@ -186,9 +186,9 @@
     }
 
     // Close when focus leaves the bar (also happens after a result is opened,
-    // which is after Firefox has read the openintab setting).
+    // which is after Firefox has asked where to open it).
     urlbar.inputField.addEventListener("blur", () => {
-      // Let Firefox finish handling the pick before restoring the setting.
+      // Let Firefox finish handling the pick first.
       setTimeout(() => {
         if (isOpen && !hasFocus()) {
           // Clicked away without opening anything (still on the same tab): put the

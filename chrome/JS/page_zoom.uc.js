@@ -73,6 +73,15 @@
     };
   }
 
-  gBrowser.tabContainer.addEventListener("TabSelect", hide);
+  // Another tab: gone. The other side of a split: that side's zoom, as the message moves there
+  gBrowser.tabContainer.addEventListener("TabSelect", event => {
+    const { splitview } = gBrowser.selectedTab;
+    const sameSplit = !!splitview && splitview == event.detail?.previousTab?.splitview;
+    if (sameSplit && message.hasAttribute("show")) {
+      show(gBrowser.selectedBrowser).catch(e => console.error("[Zoom message]", e));
+    } else {
+      hide();
+    }
+  });
   window.__diaZoom = true; // for update_check.uc.js
 })();

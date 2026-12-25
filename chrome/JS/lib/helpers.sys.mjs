@@ -12,21 +12,46 @@ const IS_MAC = AppConstants.platform == "macosx";
 const IS_WINDOWS = AppConstants.platform == "win";
 
 // ---------- Keyboard shortcuts ----------
-// Written as "Ctrl+Alt+A", "Ctrl+Shift+=" and so on. On a Mac, Ctrl means Cmd and Alt
+// Written as "Ctrl+Alt+A", "Ctrl+Alt+=" and so on. On a Mac, Ctrl means Cmd and Alt
 // means Option. The last part is a letter, a number, one of  - = \  or Left / Right.
 
 const KEYS = { "-": "Minus", "=": "Equal", "\\": "Backslash", Left: "ArrowLeft", Right: "ArrowRight" };
 
-function matches(event, shortcut) {
+function matches(event, shortcut, held) {
   const parts = shortcut.split("+");
   const key = parts.pop();
   const code = KEYS[key] ?? (/^\d$/.test(key) ? `Digit${key}` : `Key${key}`);
-  if (event.code != code || event.shiftKey != parts.includes("Shift")) return false;
+  // On UK and other European keyboards, \ is a key of its own next to the left Shift
+  const otherBackslash = key == "\\" && event.code == "IntlBackslash" && (event.key == "\\" || event.key == "|");
+  if ((event.code != code && !otherBackslash) || event.shiftKey != parts.includes("Shift")) return false;
   const main = IS_MAC ? event.metaKey : event.ctrlKey;
   if (!parts.includes("Alt")) return main && !event.altKey;
   // On Windows with keyboards like UK English, Ctrl+Alt is AltGr: where that types a
-  // letter (Ctrl+Alt+A is "á"), Firefox reports AltGr instead of Ctrl and Alt
+  // letter (Ctrl+Alt+A is "á"), Firefox reports AltGr instead of Ctrl and Alt. With the
+  // AltGr key itself you do mean the letter
+  if (held.altGr && !held.ctrl) return false;
   return (main && event.altKey) || (IS_WINDOWS && event.getModifierState("AltGraph"));
+}
+
+/** Which of these keys are down in a window: { ctrl, altGr }. */
+function heldKeys(window) {
+  if (window.diaHeldKeys) return window.diaHeldKeys;
+  const held = (window.diaHeldKeys = { ctrl: false, altGr: false });
+  let ctrlAt = 0;
+  const note = (event, down) => {
+    if (event.key == "Control") {
+      held.ctrl = down;
+      if (down && !event.repeat) ctrlAt = event.timeStamp;
+    } else if (IS_WINDOWS && event.code == "AltRight") {
+      held.altGr = down;
+      // Windows sends a Ctrl of its own just before AltGr: not one you're holding
+      if (down && event.timeStamp - ctrlAt < 20) held.ctrl = false;
+    }
+  };
+  window.addEventListener("keydown", event => note(event, true), true);
+  window.addEventListener("keyup", event => note(event, false), true);
+  window.addEventListener("deactivate", () => (held.ctrl = held.altGr = false)); // let go elsewhere
+  return held;
 }
 
 /** The shortcut as shown in menus: "Ctrl+Alt+A", or "⌥⌘A" on a Mac. */
@@ -169,8 +194,9 @@ export function helpersFor(window) {
 
   /** Runs `run` when the shortcut is pressed. Return false from it to leave the key alone. */
   function onShortcut(shortcut, run) {
+    const held = heldKeys(window);
     window.addEventListener("keydown", event => {
-      if (!matches(event, shortcut) || run(event) === false) return;
+      if (!matches(event, shortcut, held) || run(event) === false) return;
       event.preventDefault();
       event.stopPropagation();
     }, true);
@@ -179,18 +205,46 @@ export function helpersFor(window) {
   /**
    * The place at the top of the page where small messages go: "Link copied", "Tab closed,
    * Undo", "110%". Call it each time one shows, so it's in the middle of the page as it is
-   * now; in a split view, below the two toolbars. (Styles: styles/page/message.css.)
+   * now. In a split view that's the side you're on, below its toolbar; click in the other
+   * side and they go there. (Styles: styles/page/message.css.)
    */
   function topMessages() {
     let messages = document.getElementById("dia-messages");
     if (!messages) {
       messages = html("div", { id: "dia-messages" });
       root.append(messages);
+      // While one shows, it keeps to the page: another tab or side, the find bar, and the
+      // page getting another size (the window, or a split view opening or closing)
+      messages.follow = () => {
+        if (messages.querySelector(":scope > [show]")) topMessages();
+        else messages.pageSize.disconnect();
+      };
+      messages.pageSize = new window.ResizeObserver(messages.follow);
+      window.gBrowser?.tabContainer.addEventListener("TabSelect", messages.follow);
+      for (const type of ["findbaropen", "findbarclose"]) window.addEventListener(type, messages.follow);
     }
-    const area = document.getElementById("tabbrowser-tabbox").getBoundingClientRect();
-    const page = window.gBrowser?.selectedBrowser.getBoundingClientRect();
-    messages.style.left = area.left + area.width / 2 + "px";
-    messages.style.top = (page?.height ? page.top : area.top) + 16 + "px";
+    const browser = window.gBrowser?.selectedBrowser;
+    let page = browser?.getBoundingClientRect();
+    if (!page?.height) page = document.getElementById("tabbrowser-tabbox").getBoundingClientRect();
+    const middle = page.left + page.width / 2;
+    let top = page.top + 16;
+
+    // Below the find bar where there's no room beside it
+    const container = browser?.closest(".browserContainer");
+    const findBar = container?.querySelector(":scope > findbar:not([hidden])");
+    if (findBar) {
+      const bar = findBar.getBoundingClientRect();
+      const HALF_A_MESSAGE = 110;
+      if (bar.left < middle + HALF_A_MESSAGE) top = Math.max(top, page.top + findBar.offsetTop + findBar.offsetHeight + 8);
+    }
+    messages.style.left = middle + "px";
+    messages.style.top = top + "px";
+
+    if (browser && messages.page != browser) {
+      messages.pageSize.disconnect();
+      messages.page = browser;
+    }
+    if (browser) messages.pageSize.observe(browser); // (again: no effect)
     return messages;
   }
 
