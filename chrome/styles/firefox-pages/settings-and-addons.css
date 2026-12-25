@@ -9,6 +9,9 @@
 @-moz-document url-prefix("about:preferences"),
                url-prefix("about:settings"),
                url-prefix("about:addons"),
+               url-prefix("about:neterror"), url-prefix("about:certerror"),
+               url-prefix("about:httpsonlyerror"), /* (their layout: error-pages.css) */
+               url-prefix("about:opentabs"), /* (its layout: split-chooser.css) */
                url-prefix("chrome://browser/content/preferences/")
 {
 @media not ((prefers-contrast) or (forced-colors))

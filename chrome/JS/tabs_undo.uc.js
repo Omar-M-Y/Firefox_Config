@@ -9,12 +9,12 @@
 //                 closeQuietly (lib/helpers.sys.mjs).
 //                 Later than that: Ctrl+Shift+T, as always.
 //                 Setting (user.js): dia.tabs.undo-seconds, how long it shows; 0 for never.
-//                 Its look: styles/page/undo.css
+//                 Its look: styles/page/message.css
 // ==/UserScript==
 
 (function () {
   if (!window.gBrowser) return;
-  const { html, isMini, onClose, whenReady, placeAtTop, shortcutLabel } = ChromeUtils.importESModule(
+  const { html, isMini, onClose, whenReady, topMessages, shortcutLabel } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
   if (isMini) return;
@@ -45,6 +45,7 @@
   const text = html("span");
   const message = html("div", {
     id: "dia-undo",
+    class: "dia-toast",
     role: "status",
     onmouseenter: () => clearTimeout(timer),
     onmouseleave: () => hideSoon(),
@@ -58,13 +59,9 @@
   );
 
   function show() {
-    if (!message.isConnected) document.documentElement.append(message);
-    placeAtTop(message);
     text.textContent = closed.length == 1 ? "Tab closed" : `${closed.length} tabs closed`;
-    void message.offsetWidth; // the first time: so it fades in
-    // "Link copied" has the same place: under this one
-    const other = document.getElementById("dia-message");
-    if (other) other.style.top = message.offsetTop + message.offsetHeight + 8 + "px";
+    const messages = topMessages();
+    if (!message.isConnected) messages.append(message);
     message.setAttribute("show", "");
     hideSoon();
   }

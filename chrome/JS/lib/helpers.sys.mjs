@@ -177,30 +177,32 @@ export function helpersFor(window) {
   }
 
   /**
-   * Centres a message near the top of the page: "Link copied", "Tab closed, Undo". In a
-   * split view, below the two toolbars, so it doesn't cover their buttons.
+   * The place at the top of the page where small messages go: "Link copied", "Tab closed,
+   * Undo", "110%". Call it each time one shows, so it's in the middle of the page as it is
+   * now; in a split view, below the two toolbars. (Styles: styles/page/message.css.)
    */
-  function placeAtTop(message) {
+  function topMessages() {
+    let messages = document.getElementById("dia-messages");
+    if (!messages) {
+      messages = html("div", { id: "dia-messages" });
+      root.append(messages);
+    }
     const area = document.getElementById("tabbrowser-tabbox").getBoundingClientRect();
     const page = window.gBrowser?.selectedBrowser.getBoundingClientRect();
-    message.style.left = area.left + area.width / 2 + "px";
-    message.style.top = (page?.height ? page.top : area.top) + 16 + "px";
+    messages.style.left = area.left + area.width / 2 + "px";
+    messages.style.top = (page?.height ? page.top : area.top) + 16 + "px";
+    return messages;
   }
 
-  /** A small message at the top of the page for a moment, like "Link copied". */
+  /** Words at the top of the page for a moment, like "Link copied". */
   function showMessage(text) {
+    const messages = topMessages();
     let message = document.getElementById("dia-message");
     if (!message) {
       message = html("div", { id: "dia-message", role: "status" });
-      root.append(message);
+      messages.append(message);
     }
-    placeAtTop(message);
-    // "Tab closed, Undo" (tabs_undo.uc.js) has the same place: under it
-    const undo = document.querySelector("#dia-undo[show]");
-    if (undo) message.style.top = undo.offsetTop + undo.offsetHeight + 8 + "px";
     message.textContent = text;
-    message.removeAttribute("show"); // starts the fade-in again if it's already showing
-    void message.offsetWidth;
     message.setAttribute("show", "");
     window.clearTimeout(message.hideTimer);
     message.hideTimer = window.setTimeout(() => message.removeAttribute("show"), 1400);
@@ -299,7 +301,7 @@ export function helpersFor(window) {
     html,
     xul,
     showMessage,
-    placeAtTop,
+    topMessages,
     cornerCards,
     closeQuietly,
     addCommands,

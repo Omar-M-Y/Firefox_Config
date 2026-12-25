@@ -1,26 +1,113 @@
 /* ==================== Small messages ====================
-   "Link copied" (links_copy.uc.js) and "Opened in Work" (tabs_spaces.uc.js), at the top of
-   the page. Shown with [show] by showMessage() in JS/lib/helpers.sys.mjs. */
-
-#dia-message
+   At the top of the page for a moment, under each other when there are several. They are in
+   #dia-messages (topMessages() in JS/lib/helpers.sys.mjs) and shown with [show].
+     #dia-undo      "Tab closed  Undo" (tabs_undo.uc.js)
+     #dia-zoom      "110%  Reset" (page_zoom.uc.js)
+     #dia-message   "Link copied" (links_copy.uc.js), "Opened in Work" (tabs_spaces.uc.js) */
+#dia-messages
 {
     position: fixed;
     z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    translate: -50%;
+    pointer-events: none;
+
+    /* out of the way of full-screen videos */
+    :root[inDOMFullscreen] & { display: none; }
+
+    /* each drops in from just above, and fades out */
+    > *
+    {
+        display: none;
+        align-items: center;
+        border-radius: var(--dia-radius);
+        box-shadow: var(--dia-shadow-popup);
+        font: menu;
+        white-space: nowrap;
+        opacity: 0;
+        translate: 0 -10px;
+        transition: opacity var(--dur-micro) var(--ease-micro),
+                    translate var(--dur-ui) var(--spring-settle),
+                    display var(--dur-micro) allow-discrete;
+    }
+
+    > [show]
+    {
+        display: flex;
+        opacity: 1;
+        translate: 0 0;
+
+        @starting-style
+        {
+            opacity: 0;
+            translate: 0 -10px;
+        }
+    }
+}
+
+/* ---------- Only words ---------- */
+#dia-message
+{
+    order: 3;
     padding: 7px 14px;
-    border-radius: var(--dia-radius);
     background-color: var(--toolbar-background-color);
     color: var(--toolbar-text-color);
     box-shadow: 0 6px 20px rgb(0 0 0 / 0.35), 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
-    font: menu;
     font-weight: 600;
-    pointer-events: none;
-    opacity: 0;
-    translate: -50% 6px;
-    transition: opacity var(--dur-micro) ease, translate var(--dur-micro) ease;
+}
 
-    &[show]
+/* ---------- With a button ---------- */
+#dia-undo { order: 1; }
+#dia-zoom { order: 2; }
+
+.dia-toast
+{
+    gap: 12px;
+    padding: 5px 5px 5px 14px;
+    border: 1px solid var(--dia-glass-edge);
+    background-color: var(--dia-glass);
+    backdrop-filter: var(--dia-glass-filter);
+    color: var(--dia-glass-text);
+    font-size: var(--dia-text-normal);
+    pointer-events: auto;
+
+    /* the command bar opens right under them: out of the way until it closes */
+    :root[commandbar-open] &
     {
-        opacity: 1;
-        translate: -50% 0;
+        opacity: 0;
+        visibility: hidden;
     }
+
+    > button
+    {
+        appearance: none;
+        margin: 0;
+        padding: 5px 12px;
+        border: none;
+        border-radius: calc(var(--dia-radius) - 3px);
+        background-color: var(--dia-fill-rest);
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        transition: background-color var(--dur-micro) var(--ease-micro);
+
+        &:hover { background-color: var(--dia-fill-hover); }
+        &:hover:active { background-color: var(--dia-fill-press); }
+        &:focus-visible { outline: 2px solid var(--dia-accent); outline-offset: -2px; }
+        &[hidden] { display: none; }
+    }
+
+    /* the number alone, at the normal size: even space around it */
+    &:has(> button[hidden]) { padding: 10px 14px; }
+}
+
+/* the same width for every number, so the button stays under the mouse */
+.dia-zoom-percent
+{
+    min-width: 2.6em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
 }

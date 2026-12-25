@@ -3,8 +3,9 @@
 // @description    Arc/Zen-style link preview: Alt+click a link (Option+click on a Mac)
 //                 and it opens in a floating card over the current page instead of
 //                 loading in it. Esc or clicking outside closes it; the ↗ button opens
-//                 it as a normal tab. Styled by styles/page/glance.css; the click itself is
-//                 caught by lib/glance_clicks.sys.mjs.
+//                 it as a normal tab, and the one under it beside the current page (a
+//                 split view: split_links.uc.js). Styled by styles/page/glance.css; the
+//                 click itself is caught by lib/glance_clicks.sys.mjs.
 // ==/UserScript==
 
 (function () {
@@ -88,7 +89,10 @@
         "div",
         "dia-glance-buttons",
         makeButton("dia-glance-close", "Close (Esc)", close),
-        makeButton("dia-glance-expand", "Open in a new tab", expand)
+        makeButton("dia-glance-expand", "Open in a new tab", expand),
+        window.diaSplit?.canJoin(gBrowser.selectedTab)
+          ? makeButton("dia-glance-split", "Open in split view", split)
+          : null
       )
     );
     // Laid over the page area: added to the window itself and sized to match it, since
@@ -140,17 +144,27 @@
     }, cssTime("--dur-micro"));
   }
 
-  // Opens the page shown in the card as a normal tab next to the current one.
-  function expand() {
+  // The page shown in the card, in a tab next to the current one
+  function makeTab() {
     const spec = glanceBrowser?.currentURI?.spec;
-    if (spec && spec !== "about:blank") {
-      const userContextId = Number(glanceBrowser.getAttribute("usercontextid")) || 0;
-      gBrowser.selectedTab = gBrowser.addTab(spec, {
-        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-        relatedToCurrent: true,
-        userContextId,
-      });
-    }
+    if (!spec || spec == "about:blank") return null;
+    return gBrowser.addTab(spec, {
+      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      relatedToCurrent: true,
+      userContextId: Number(glanceBrowser.getAttribute("usercontextid")) || 0,
+    });
+  }
+
+  function expand() {
+    const tab = makeTab();
+    if (tab) gBrowser.selectedTab = tab;
+    close();
+  }
+
+  function split() {
+    const current = gBrowser.selectedTab;
+    const tab = makeTab();
+    if (tab) window.diaSplit.join(current, tab);
     close();
   }
 

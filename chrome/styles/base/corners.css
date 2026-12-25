@@ -11,6 +11,7 @@
                url-prefix("about:logins"), url-prefix("about:protections"),
                url-prefix("about:profiles"), url-prefix("about:firefoxview"),
                url-prefix("about:neterror"), url-prefix("about:certerror"),
+               url-prefix("about:httpsonlyerror"), url-prefix("about:opentabs"),
                url-prefix("about:sessionrestore"), url-prefix("about:welcomeback")
 {
     :root

@@ -1,0 +1,115 @@
+/* ==================== Tab chooser in a new split ====================
+   The empty side of a new split view: your open tabs as pictures, two in a row. Each looks
+   like the card when you rest the mouse on a tab (panels/tab-preview.css). The cards are made
+   by JS/split_chooser.uc.js; the colours come from settings-and-addons.css. */
+@-moz-document url-prefix("about:opentabs")
+{
+:root
+{
+    background: var(--dia-page-canvas) !important; /* not purple */
+}
+
+/* ---------- Title and search box ---------- */
+.sticky-header
+{
+    padding-block: 28px 12px;
+    background: linear-gradient(var(--dia-page-canvas) 88%, transparent) !important;
+
+    h3
+    {
+        margin-block: 0 14px !important;
+        font-size: 15px !important;
+        font-weight: 600 !important;
+    }
+
+    moz-input-search
+    {
+        width: min(100% - 40px, 360px) !important;
+        margin-block-end: 0 !important;
+    }
+}
+
+/* ---------- The cards ---------- */
+.dia-chooser
+{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    box-sizing: border-box;
+    width: min(100%, 640px);
+    padding: 4px 16px 32px;
+}
+
+.dia-chooser-card
+{
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 6px 6px 8px !important;
+    border: none !important;
+    border-radius: var(--dia-radius) !important;
+    background-color: transparent !important;
+    color: var(--text-color) !important;
+    font: inherit;
+    text-align: start;
+    transition: background-color var(--dur-micro) var(--ease-micro);
+
+    &:hover { background-color: var(--dia-page-tint) !important; }
+    &:hover:active { background-color: var(--dia-page-tint-strong) !important; }
+    &:focus-visible { outline: 2px solid var(--dia-page-accent) !important; outline-offset: -2px !important; }
+}
+
+.dia-chooser-picture
+{
+    aspect-ratio: 2 / 1; /* like the hover card's */
+    width: 100%;
+    margin-block-end: 6px;
+    border-radius: calc(var(--dia-radius) - 2px);
+    overflow: clip;
+    box-shadow: 0 0 0 1px var(--dia-page-line);
+    /* the site's icon shows while there's no picture */
+    background: var(--dia-tab-icon) center / 28px no-repeat var(--dia-page-tint);
+    -moz-context-properties: fill;
+    fill: currentColor;
+
+    > canvas
+    {
+        display: block;
+        width: 100%;
+        height: 100%;
+        animation: dia-chooser-picture-in var(--dur-ui) var(--ease-micro);
+    }
+}
+
+.dia-chooser-title,
+.dia-chooser-site
+{
+    margin-inline: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dia-chooser-title
+{
+    font-size: var(--dia-text-title);
+    font-weight: 600;
+    line-height: 1.5; /* less cuts off the tail of a "g" */
+}
+
+.dia-chooser-site
+{
+    font-size: var(--dia-text-small);
+    font-weight: 400;
+    line-height: 1.4;
+    opacity: 0.6;
+}
+
+@keyframes dia-chooser-picture-in
+{
+    from { opacity: 0; }
+}
+}

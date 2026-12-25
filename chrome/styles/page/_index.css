@@ -5,7 +5,6 @@
 @import "split-view.css";           /* two pages side by side, each with its own toolbar */
 @import "glance.css";               /* Alt+click: a quick look at a link */
 @import "loading-line.css";         /* the thin line while a page loads */
-@import "undo.css";                 /* "Tab closed, Undo" */
-@import "message.css";              /* small messages: "Link copied", "Opened in Work" */
+@import "message.css";              /* small messages: "Link copied", "Tab closed, Undo", "110%" */
 @import "find-bar.css";             /* Ctrl+F */
 @import "picture-in-picture.css";   /* the floating video player */

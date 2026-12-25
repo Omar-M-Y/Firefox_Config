@@ -111,6 +111,17 @@
   // The colour along the top edge of what's on screen (the most common one, so a logo doesn't
   // throw it off), with black or white text, whichever reads better on it.
   async function sample(browser) {
+    // Firefox's own pages (Settings, the tab chooser) come out black in a picture, but their
+    // background can be read
+    if (!browser.isRemoteBrowser) {
+      const page = browser.contentDocument;
+      for (const element of [page?.body, page?.documentElement]) {
+        const colour = element && browser.contentWindow.getComputedStyle(element).backgroundColor;
+        const rgb = colour?.match(/^rgb\((\d+), (\d+), (\d+)\)$/); // (not a see-through one)
+        if (rgb) return rgb.slice(1).map(Number);
+      }
+      return null;
+    }
     // (area left out: the part you can see. A given area counts from the top of the whole
     // page, so it would keep the colour of a banner you've scrolled past.)
     const canvas = await pictureOfPage(browser, { scale: 0.25, maxHeight: 2 }); // the top 8px

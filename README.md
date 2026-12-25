@@ -54,8 +54,8 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Command bar tiles | The empty command bar shows your 8 most used sites as tiles, other pages below. Down and Left/Right to reach them; right-click a tile to keep it first or take it off; `show hidden tiles` brings them back |
 | Site search | In the command bar, a short word, a space and your search: `yt cats` (YouTube), `gh` (GitHub), `amz` (Amazon), `eb` (eBay), `rd` (Reddit), `wiki`, `maps`, `img`. The list is at the top of `chrome/JS/commandbar_sites.uc.js` |
 | Spaces | Dots at the left of the tab bar, with the tab number by the window buttons (`dia.spaces.place` = `toolbar` or `right` moves them); `Ctrl+Alt+1`-`9`. + adds one, right-click a dot to edit it. Each space has its own pinned tabs (right-click a pin to keep it in every space), and a site can always open in one (right-click its tab) |
-| Split view | `Ctrl+Shift+=` split, `Ctrl+Shift+-` unsplit, `Ctrl+Shift+\` swap, `Ctrl+Alt+Left/Right` change side. Each side has its own toolbar in its page's colour |
-| Glance | `Alt`+click a link to preview it (`Option` on a Mac) |
+| Split view | `Ctrl+Shift+=` split, `Ctrl+Shift+-` unsplit, `Ctrl+Shift+\` swap, `Ctrl+Alt+Left/Right` change side. Each side has its own toolbar in its page's colour. A new split shows your open tabs as pictures, two in a row, to pick from; right-click a link > "Open Link in Split View" also works inside a split |
+| Glance | `Alt`+click a link to preview it (`Option` on a Mac); its buttons open the page in a new tab or in split view |
 | Little Firefox | `Ctrl+Alt+N` (`Cmd+Option+N`); links from other apps open in it. `Ctrl+O` moves the page to the main window. Its address bar shows only the security icon |
 | Tab groups | Click the chip to fold; new tabs join the group you're in |
 | Tidy tabs | `Ctrl+Alt+G` sorts loose tabs into groups with Firefox's on-device AI; again within a minute undoes it |
@@ -66,6 +66,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Download card | A card in the corner while something downloads, with buttons to open it or show its folder; drag the finished file out of it into an email, upload box or folder |
 | Screenshot card | `Ctrl+Shift+S`: the picture lands in a card with copy, save and open; drag a saved one out of it |
 | Undo for closed tabs | "Tab closed, Undo" at the top of the page for 5 seconds; `Ctrl+Shift+T` still works after that |
+| Zoom message | Zooming shows "110%" at the top of the page for a moment, with a Reset button |
 | Find bar | `Ctrl+F` is a small pill over the page, which doesn't move; hover for the options |
 | Reading mode | Firefox's reading mode in the same style |
 | AI download names | Messy file names are tidied by a local model |
@@ -73,6 +74,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Address bar scrolling | Scroll over the address bar to change tab |
 | Address bar icons | Only show when you hover over the address bar; warnings always show |
 | Settings pages | `about:preferences` and `about:addons` in the same greys |
+| Error pages | "This site can't be reached", certificate warnings and the like as a card in the same greys |
 | Ctrl+Tab switcher | Hold Ctrl and press Tab: your last used tabs as a row of page pictures; a quick press flips to the last tab |
 | Glass | The command bar, menus, panels, Ctrl+Tab and tab previews are see-through and blurred, in the tab's colour (all but the command bar: Windows 11 only, with Transparency effects on) |
 | Animations | Tabs and the sidebar are bouncy; menus open at once. `--dia-motion` in `settings.css` is the speed of all of them (0 = off) |

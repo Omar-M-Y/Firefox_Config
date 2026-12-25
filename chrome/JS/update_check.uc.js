@@ -119,6 +119,10 @@
       fn(window.BrowserCommands, "addTabSplitView");
       fn(customElements.get("tab-split-view-wrapper")?.prototype, "unsplitTabs", "reverseTabs");
     }],
+    ["Split view's tab chooser", "split_chooser.uc.js", () => {
+      const { PageThumbs } = ChromeUtils.importESModule("resource://gre/modules/PageThumbs.sys.mjs");
+      fn(PageThumbs, "captureTabPreviewThumbnail");
+    }],
     ["Split view toolbars", "split_toolbars.uc.js", () => {
       exists("tabbrowser-tabpanels");
       fn(gBrowser, "addTabSplitView");
@@ -142,6 +146,16 @@
     ["Ctrl+Tab switcher", "tabs_switcher.uc.js", () => {
       exists("ctrlTab-panel", "ctrlTab-previews");
       yes(window.ctrlTab?.__dia, "Firefox's ctrlTab has changed");
+    }],
+    ["Links in split view", "split_links.uc.js", () => {
+      const { nsContextMenu } = ChromeUtils.importESModule("chrome://browser/content/nsContextMenu.sys.mjs");
+      yes(nsContextMenu.prototype.__diaSplitLinks, "the right-click menu isn't taken over");
+      exists("context-openlinkinsplitview");
+      fn(nsContextMenu.prototype, "_openLinkInParameters", "_getGlobalHistoryOptions");
+    }],
+    ["Zoom message", "page_zoom.uc.js", () => {
+      yes(window.__diaZoom, "the script stopped early");
+      fn(window.FullZoom, "enlarge", "reduce", "reset", "setZoom", "resetFromURLBar");
     }],
     ["Undo for closed tabs", "tabs_undo.uc.js", () => {
       yes(window.__diaUndoTabs, "the script stopped early");

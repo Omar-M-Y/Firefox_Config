@@ -69,10 +69,10 @@ chrome/
     toolbar/           frame, buttons, address bar
     command-bar/       the bar from + or Ctrl+T
     media/             the media player
-    page/              round the page: find bar, undo, sidebar, split view, Glance, loading line
+    page/              round the page: find bar, messages, sidebar, split view, Glance, loading line
     panels/            menus, Archive, extensions, downloads, screenshots, tab preview, Ctrl+Tab
     windows/           Little Firefox, loading screen
-    firefox-pages/     Settings, Add-ons, reading mode, PDF viewer
+    firefox-pages/     Settings, Add-ons, error pages, split view's tab chooser, reading mode, PDF viewer
     icons/             the toolbar icons
   JS/                  one script per feature
     lib/               code that several scripts share
@@ -102,8 +102,11 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `page_glance` | Alt+click: a quick look at a link | `page/glance.css` |
 | `page_loading_line` | The line while a page loads | `page/loading-line.css` |
 | `page_sidebar` | Lets you drag the floating sidebar's edge | `page/sidebar.css` |
+| `page_zoom` | "110%" with Reset when you zoom | `page/message.css` |
 | `screenshots_card` | The card after a screenshot (Ctrl+Shift+S); drag a saved one out of it | `panels/screenshot-card.css` |
 | `small_animations` | The bookmark star's pop, split view settling in | |
+| `split_chooser` | Pictures of your tabs, two in a row, when you start a split | `firefox-pages/split-chooser.css` |
+| `split_links` | A link beside the page you're on: right-click it, or from Glance | |
 | `split_shortcuts` | Ctrl+Shift+= and friends | |
 | `split_toolbars` | A toolbar on each side of a split | `page/split-view.css` |
 | `tabs_archive` | Archives old tabs; Ctrl+Alt+A | `panels/archive.css` |
@@ -113,7 +116,7 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `tabs_spaces` | Spaces: their tabs, pinned tabs and sites | `tabs/spaces.css` |
 | `tabs_switcher` | Ctrl+Tab with pictures | `panels/tab-switcher.css` |
 | `tabs_tidy` | Sorts tabs into groups with AI; Ctrl+Alt+G | |
-| `tabs_undo` | "Tab closed, Undo" for a few seconds | `page/undo.css` |
+| `tabs_undo` | "Tab closed, Undo" for a few seconds | `page/message.css` |
 | `toolbar_extensions` | Keeps extensions in the puzzle button | `panels/extensions.css` |
 | `toolbar_scroll_tabs` | Scroll on the address bar to switch tabs | |
 | `toolbar_site_name` | Only the site's name in the address bar | `toolbar/address-bar-name.css` |

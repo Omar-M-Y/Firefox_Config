@@ -1,6 +1,6 @@
 /* ==================== Glance ====================
    The floating look at a link you Alt+click (JS/page_glance.uc.js): a card over the dimmed
-   page, with close and "open in a new tab" buttons beside it.
+   page, with buttons beside it: close, open in a new tab, open in split view.
    Size and dimming: --dia-glance-... in settings.css. */
 #dia-glance
 {
@@ -48,7 +48,7 @@
     }
 }
 
-/* Close and "open in a new tab", in a column just outside the card's top-right corner */
+/* The buttons, in a column just outside the card's top-right corner */
 .dia-glance-buttons
 {
     position: absolute;
@@ -91,6 +91,11 @@
     &.dia-glance-expand
     {
         background-image: url("../icons/square-arrow-out-up-right.svg");
+    }
+
+    &.dia-glance-split
+    {
+        background-image: url("../icons/columns-2.svg");
     }
 }
 

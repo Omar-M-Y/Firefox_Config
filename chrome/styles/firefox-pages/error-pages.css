@@ -1,0 +1,115 @@
+/* ==================== Error pages ====================
+   "This site can't be reached", "There's a problem with this site", certificate warnings and
+   "Secure site not available", as a card in the same greys as Settings (the colours come from
+   settings-and-addons.css). A small sign takes the place of the fox: grey when a page can't
+   load, amber when it's about your security.
+
+   Not here: the red "Deceptive site" warning, which should look alarming, and the "404"
+   pages that sites make themselves. */
+@-moz-document url-prefix("about:neterror"), url-prefix("about:certerror"),
+               url-prefix("about:httpsonlyerror")
+{
+@media not ((prefers-contrast) or (forced-colors))
+{
+    :root
+    {
+        --dia-error-colour: light-dark(#5c606b, #c8ccd4);
+        /* (these pages only show Firefox's own pictures, so not one from styles/icons) */
+        --dia-error-sign: url("chrome://global/skin/icons/link.svg");
+        --focus-outline-color: var(--dia-page-accent) !important; /* round the main button */
+    }
+
+    /* ---------- The card ---------- */
+    net-error-card,
+    body > .container /* "Secure site not available", which is built the older way */
+    {
+        box-sizing: border-box;
+        width: min(100%, 680px) !important;
+        max-width: none !important;
+        margin: min(18vh, 150px) auto 40px !important;
+        padding: 32px !important;
+        border-radius: var(--dia-radius);
+        background-color: var(--dia-page-card);
+        box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.07), rgb(0 0 0 / 0.2)),
+                    0 0 0 1px var(--dia-page-line);
+    }
+
+    /* ---------- The sign ---------- */
+    .img-container,
+    body > .container::before
+    {
+        flex: none;
+        width: 48px;
+        height: 48px;
+        border-radius: var(--dia-radius);
+        background: var(--dia-error-sign) center / 24px no-repeat
+                    color-mix(in srgb, var(--dia-error-colour) 14%, transparent);
+        -moz-context-properties: fill;
+        fill: var(--dia-error-colour);
+    }
+
+    .img-container > img { display: none !important; }
+
+    /* ---------- What's in it ---------- */
+    .felt-privacy-container
+    {
+        gap: 22px;
+
+        > .container
+        {
+            flex: 1; /* the text fills the card */
+            min-width: 0 !important;
+        }
+
+        h1
+        {
+            margin-block-start: 0;
+            font-size: 1.45em;
+        }
+    }
+
+    body:has(> .container) { justify-content: flex-start !important; } /* not in the middle */
+
+    body > .container
+    {
+        position: relative;
+        padding-inline-start: 102px !important; /* room for the sign */
+
+        &::before
+        {
+            content: "";
+            position: absolute;
+            inset: 32px auto auto 32px;
+        }
+
+        > .title
+        {
+            margin-inline-start: 0 !important;
+            padding-inline-start: 0 !important;
+            background-image: none !important;
+
+            > h2
+            {
+                font-size: 14px !important;
+                opacity: 0.7;
+            }
+        }
+
+        .title-text
+        {
+            padding: 4px 0 0 !important;
+            font-size: 22px !important;
+        }
+    }
+}
+}
+
+/* About your security: amber */
+@-moz-document url-prefix("about:certerror"), url-prefix("about:httpsonlyerror")
+{
+    :root
+    {
+        --dia-error-colour: light-dark(#b26a00, #ffbd4f) !important;
+        --dia-error-sign: url("chrome://global/skin/icons/warning.svg") !important;
+    }
+}
