@@ -63,6 +63,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Tab sleep | Tabs unused for 30 minutes are unloaded and fade; click to wake |
 | Copy link | `Ctrl+Shift+C` (`Cmd+Shift+C`), without tracking junk |
 | Media player | Right of the address bar while something plays; hover for the big one, a card in the colours of the artwork; middle-click to pause and remove it. Mute and pause match the sound icon on the tab. Goes by itself after 5 minutes paused |
+| Pop-out button on videos | A small faint icon in the top right corner of a video; click it to float the video in its own window |
 | Download card | A card in the corner while something downloads, with buttons to open it or show its folder; drag the finished file out of it into an email, upload box or folder |
 | Screenshot card | `Ctrl+Shift+S`: the picture lands in a card with copy, save and open; drag a saved one out of it |
 | Undo for closed tabs | "Tab closed, Undo" at the top of the page for 5 seconds; `Ctrl+Shift+T` still works after that |
@@ -78,6 +79,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Ctrl+Tab switcher | Hold Ctrl and press Tab: your last used tabs as a row of page pictures; a quick press flips to the last tab |
 | Glass | The command bar, menus, panels, Ctrl+Tab and tab previews are see-through and blurred, in the tab's colour (all but the command bar: Windows 11 only, with Transparency effects on) |
 | Animations | Tabs bounce when they open and close, and the sidebar is bouncy too; menus open at once. `--dia-motion` in `settings.css` is the speed of all of them (0 = off) |
+| Theme blend | Turn on any theme with a picture (`about:addons` > Themes), animated ones too: the picture melts into the tab bar and toolbar in the page's colour, with a glow in the colour of your space. `theme blend` in the command bar turns it on or off; `--dia-blend-...` in `settings.css` tunes it. Needs the Adaptive Tab Bar Colour extension for the page's colour |
 | Accent colour | Follows the site you're on, taken from its icon |
 | Floating sidebar | Firefox's sidebar as cards over the page, which never moves or resizes |
 | Tab sound icon | Three small bars while a tab plays; click to mute |

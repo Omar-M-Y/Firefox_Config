@@ -37,27 +37,33 @@
     }
   }
 
-  async function windowReady() {
+  function windowReady() {
     setTimeout(lift, MAX_WAIT_MS);
-    if (!(await adaptiveIsOn())) return lift();
 
-    // The extension paints the window as a theme: the window gets the "lwtheme"
-    // attribute and the colours as style properties. Wait for that, then for the
-    // changes to stop (it can repaint once more with the page's own colour).
+    // The extension paints the window as a theme: the window gets the extension's name as
+    // its theme and the colours as style properties. Wait for that, then for the changes
+    // to stop (it can repaint once more with the page's own colour).
+    const painted = () => root.getAttribute("theme-effective-id") == ADAPTIVE_ID;
     let settleTimer = null;
-    const settled = () => {
+    const settle = () => {
+      if (!painted()) return;
       clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
         observer.disconnect();
         lift();
       }, SETTLE_MS);
     };
-    const observer = new MutationObserver(() => {
-      if (root.hasAttribute("lwtheme")) settled();
+    const observer = new MutationObserver(settle);
+    observer.observe(root, { attributes: true, attributeFilter: ["theme-effective-id", "style"] });
+    settle(); // already painted before this point
+
+    // Without the extension there's nothing to wait for. (Asked last: Firefox's list of
+    // add-ons can take a second or two to answer.)
+    adaptiveIsOn().then(on => {
+      if (on) return;
+      observer.disconnect();
+      lift();
     });
-    observer.observe(root, { attributes: true, attributeFilter: ["lwtheme", "style"] });
-    // Already painted before this point
-    if (root.hasAttribute("lwtheme")) settled();
   }
 
   whenReady(windowReady);

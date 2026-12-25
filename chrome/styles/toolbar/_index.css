@@ -2,6 +2,7 @@
    part off. */
 
 @import "frame.css";             /* the shaded frame, with toolbar and page as one card */
+@import "theme-blend.css";       /* your theme's picture behind the tabs, tinted by the page */
 @import "window-buttons.css";    /* minimise, maximise, close: rounded highlights (Windows) */
 @import "buttons.css";           /* toolbar icons, and how they press */
 @import "address-bar.css";       /* no box around the address; icons only on hover */

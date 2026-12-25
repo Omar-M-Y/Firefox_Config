@@ -28,6 +28,8 @@ Copy the `chrome` folder somewhere before a big change. That's all a backup need
 | Size of the command bar | `--commandbar-width` |
 | Size of the media player | `--dia-media-size`, `--dia-media-card-width` |
 
+**Your theme's picture behind the tabs:** turn on any theme with a picture (`about:addons` → Themes). `--dia-blend-...` in `styles/settings.css` is how strong it is, how far it reaches, how much of its own colour it keeps, and the glow of your space. "theme blend" in the command bar turns it on or off.
+
 **The colour of a space in the frame:** `--dia-space-tint` in `styles/settings.css`, 0% for none.
 
 **How long before a tab sleeps, is archived, or the media player, download and screenshot cards or "Tab closed, Undo" go away:** the top half of `user.js`.
@@ -72,7 +74,7 @@ chrome/
     page/              round the page: find bar, messages, sidebar, split view, Glance, loading line
     panels/            menus, Archive, extensions, downloads, screenshots, tab preview, Ctrl+Tab
     windows/           Little Firefox, loading screen
-    firefox-pages/     Settings, Add-ons, error pages, split view's tab chooser, reading mode, PDF viewer
+    firefox-pages/     Settings, Add-ons, error pages, split view's tab chooser, reading mode, PDF viewer, the pop-out button on videos
     icons/             the toolbar icons
   JS/                  one script per feature
     lib/               code that several scripts share
@@ -120,6 +122,7 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `toolbar_extensions` | Keeps extensions in the puzzle button | `panels/extensions.css` |
 | `toolbar_scroll_tabs` | Scroll on the address bar to switch tabs | |
 | `toolbar_site_name` | Only the site's name in the address bar | `toolbar/address-bar-name.css` |
+| `toolbar_theme_blend` | The picture of your theme behind the tabs, tinted by the page | `toolbar/theme-blend.css` |
 | `update_check` | Checks everything after a Firefox update | |
 | `window_loading_screen` | Lifts the loading screen | `windows/loading-screen.css` |
 | `window_mini` | Little Firefox | `windows/mini-window.css` |

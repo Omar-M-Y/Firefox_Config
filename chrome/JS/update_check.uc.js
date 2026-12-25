@@ -78,6 +78,11 @@
     }],
     ["Address bar styling", null, () => exists("urlbar", "urlbar-container", "identity-box", "trust-icon-container", "page-action-buttons")],
     ["Accent colour", "page_accent.uc.js", () => yes(style(root, "--dia-accent-colour").trim(), "no colour was set")],
+    ["Theme blend", "toolbar_theme_blend.uc.js", () => {
+      const { LightweightThemeManager } = ChromeUtils.importESModule("resource://gre/modules/LightweightThemeManager.sys.mjs");
+      yes(LightweightThemeManager.themeData, "Firefox keeps the theme you turned on somewhere else");
+      yes(root.hasAttribute("theme-effective-id"), "the window doesn't say which theme it shows");
+    }],
     ["Simple address", "toolbar_site_name.uc.js", () => yes(document.querySelector("#urlbar .urlbar-input-box > .dia-site"), "the site's name isn't in the address bar")],
     ["Tab counter", "tabs_counter.uc.js", () => {
       exists("alltabs-button", "tabbrowser-tabs");

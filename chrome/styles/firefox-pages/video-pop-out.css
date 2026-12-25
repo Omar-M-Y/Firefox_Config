@@ -1,0 +1,47 @@
+/* ==================== The pop-out button on videos ====================
+   The small icon Firefox shows on a video while the mouse is over it; click it and the video
+   goes into its own floating window (picture-in-picture). Here it's only a faint icon in the
+   top right corner, with a dark square behind it once the mouse is on it.
+   (Its values are here and not in settings.css, because that isn't used on websites.) */
+#pictureInPictureToggle.pip-wrapper
+{
+    --pip-icon-size: 16px !important;       /* the icon ... */
+    --pip-toggle-margin: 6px !important;    /* ... and the space round it, that you can also click */
+    --dia-pip-edge: 12px;                   /* its distance from the top and the side of the video */
+    --dia-pip-fade: 0.6;                    /* how strongly it shows until the mouse is on it (0 to 1) */
+    --pip-toggle-distanceFromVideoEdge: var(--dia-pip-edge) !important;
+    top: var(--dia-pip-edge) !important; /* (Firefox has it lower, at a height that differs per site) */
+    translate: none !important;
+    transition: opacity 120ms !important;
+
+    /* the square */
+    & > .pip-small
+    {
+        width: var(--pip-icon-width-with-margins) !important;
+        height: var(--pip-icon-width-with-margins) !important;
+        border: none !important;
+        border-radius: 8px !important;
+        background-color: rgb(18 18 20 / 0.6) !important;
+        box-shadow: none !important;
+        opacity: 0 !important;
+        transition: opacity 120ms !important;
+    }
+
+    &:is(.hovering, :focus-visible) > .pip-small
+    {
+        opacity: 1 !important;
+    }
+
+    & > .pip-icon
+    {
+        top: var(--pip-toggle-margin) !important;
+        inset-inline-start: var(--pip-toggle-margin) !important;
+        /* so that it can be seen on a white video too */
+        filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.75)) drop-shadow(0 0 2px rgb(0 0 0 / 0.5));
+    }
+}
+
+.controlsOverlay.hovering:not([hidetoggle="true"]) > #pictureInPictureToggle.pip-wrapper:not(.hovering, :focus-visible)
+{
+    opacity: var(--dia-pip-fade) !important;
+}

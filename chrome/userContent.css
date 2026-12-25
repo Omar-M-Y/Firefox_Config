@@ -9,4 +9,5 @@
 @import "styles/firefox-pages/split-chooser.css";      /* choosing a tab for a new split view */
 @import "styles/firefox-pages/reading-mode.css";       /* reading mode (F9) */
 @import "styles/firefox-pages/pdf-viewer.css";         /* the PDF viewer */
+@import "styles/firefox-pages/video-pop-out.css";      /* the pop-out button on videos */
 @import "styles/firefox-pages/code-font.css";          /* fixes garbled code on GitHub (Windows) */

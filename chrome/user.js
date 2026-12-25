@@ -47,6 +47,8 @@ user_pref("browser.tabs.groups.hoverPreview.enabled", true);
 // Picture-in-picture: rounded corners, controls tinted with the accent ("": plain)
 user_pref("dia.pip.rounded", true);
 user_pref("dia.pip.material", "tinted-haze");
+// The pop-out button on videos is only its small icon, without Firefox's "Pop out this video" label
+user_pref("media.videocontrols.picture-in-picture.video-toggle.has-used", true);
 
 // PDF viewer: small toolbar, that shrinks until you hover over it, tinted with the accent
 user_pref("dia.pdf.compact", true);
@@ -60,6 +62,8 @@ user_pref("dia.pdf.material", "tinted-haze");
 // user_pref("dia.groups.new-tabs-join", true);
 // Where the spaces' dots are: "left", "right" or "toolbar"
 // user_pref("dia.spaces.place", "left");
+// The picture of the theme you turned on, behind the tabs and tinted by the page:
+// user_pref("dia.theme-blend", true);
 
 // ==================== Needed: leave these as they are ====================
 

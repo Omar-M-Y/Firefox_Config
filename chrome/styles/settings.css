@@ -98,6 +98,14 @@
     --dia-tabstrip-shade: 0.18;
     --dia-theme-image-shade: 0.12;
 
+    /* Theme blend: the picture of the theme you turned on, behind the tabs. How strongly it
+       shows (0 to 1), how much of its own colour it keeps (0: only the page's colour, 1: all
+       of it), and how strong the glow of your space's colour is (0 to 1) */
+    --dia-blend-strength: 0.5;
+    --dia-blend-reach: 60vw; /* how far a small picture reaches (100vw: the whole window) */
+    --dia-blend-theme-colour: 0.5;
+    --dia-blend-space: 0.45;
+
     /* ==================== 5 Tabs ==================== */
     /* width of a tab; they only shrink when there are too many to fit. Try 140-200px */
     --dia-tab-width: 160px;
