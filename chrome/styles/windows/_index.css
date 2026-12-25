@@ -1,0 +1,5 @@
+/* Other windows and messages. Put a line between comment marks to turn that part off. */
+
+@import "loading-screen.css";    /* the dark screen with the logo while Firefox starts */
+@import "mini-window.css";       /* Little Firefox (Ctrl+Alt+N, and links from other apps) */
+@import "scripts-message.css";   /* tells you when an update has stopped the scripts */

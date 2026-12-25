@@ -1,0 +1,5 @@
+/* What every other part builds on. Don't turn these off: the rest needs them. */
+
+@import "corners.css";    /* the one corner, on everything Firefox draws */
+@import "colours.css";    /* the frame, glass and accent colours, worked out from the theme */
+@import "motion.css";     /* no animations when they're off in Windows or macOS */

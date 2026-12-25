@@ -1,0 +1,6 @@
+/* The command bar. Its behaviour is in JS/commandbar*.uc.js. */
+
+@import "bar.css";        /* the floating bar and its list */
+@import "scopes.css";     /* Tabs / Bookmarks / History / Actions, at the right of the bar */
+@import "tiles.css";      /* the sites you use most */
+@import "commands.css";   /* commands in the list, like "Close other tabs" */

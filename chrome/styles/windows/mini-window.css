@@ -1,0 +1,177 @@
+/* ==================== Mini windows (Little Firefox) ====================
+   The small windows of JS/window_mini.uc.js: Ctrl+Alt+N, or links from other apps. Everything
+   here is only for windows marked [littlefox]. Sizes: --littlefox-... in settings.css. */
+
+/* ---------- One row ----------
+   With one tab there's no tab bar: the window buttons sit at the end of the toolbar instead.
+   Open a second tab and it's back to two rows, like a normal window. */
+:root[littlefox] #navigator-toolbox:not(:has(.tabbrowser-tab:not([hidden]) ~ .tabbrowser-tab:not([hidden])))
+{
+    #TabsToolbar
+    {
+        visibility: collapse !important;
+    }
+
+    /* Firefox's own copy of the window buttons. (Not the blank space that comes with it: that
+       left a big gap before the back button.) */
+    #nav-bar > .titlebar-buttonbox-container
+    {
+        display: flex !important;
+        margin-inline-start: var(--littlefox-buttons-gap) !important;
+
+        /* on a Mac they're at the left end, so the gap goes on their right */
+        @media (-moz-platform: macos)
+        {
+            margin-inline: 0 var(--littlefox-buttons-gap) !important;
+        }
+    }
+
+    /* The frame shows above the toolbar, as it does at the sides */
+    #nav-bar
+    {
+        margin-top: var(--dia-frame-gap) !important;
+        /* empty parts of the toolbar move the window, like the title bar did */
+        -moz-window-dragging: drag;
+        /* slimmer than usual, with everything in it a little smaller to match */
+        height: var(--littlefox-bar-height) !important;
+        min-height: 0 !important;
+        --urlbar-height: calc(var(--littlefox-bar-height) - 4px) !important;
+        --urlbar-container-padding-block: 2px !important;
+
+        .toolbarbutton-1:not(#littlefox-move-button) > .toolbarbutton-icon
+        {
+            width: calc(var(--littlefox-bar-height) - 4px) !important;
+            height: calc(var(--littlefox-bar-height) - 4px) !important;
+            padding: 5px !important;
+        }
+
+        #littlefox-move-button
+        {
+            height: calc(var(--littlefox-bar-height) - 6px) !important;
+        }
+    }
+
+    #nav-bar :is(#urlbar-container, toolbarbutton, toolbaritem, .titlebar-buttonbox-container)
+    {
+        -moz-window-dragging: no-drag;
+    }
+
+    /* As long as the toolbar allows */
+    #nav-bar #urlbar-container
+    {
+        flex: 1 1 0 !important;
+        width: auto !important;
+        min-width: 100px !important;
+        max-width: none !important;
+        margin-inline: 4px var(--littlefox-grab) !important;
+    }
+
+    /* The toolbar's stretchy spacers would take a share of that space */
+    #nav-bar toolbarspring
+    {
+        display: none !important;
+    }
+
+    /* Fewer buttons, for a longer address */
+    #nav-bar :is(#sidebar-button, #ipprotection-button, #fxa-toolbar-menu-button)
+    {
+        display: none !important;
+    }
+}
+
+/* ---------- What a mini window doesn't have ---------- */
+
+/* Home, extensions and the main menu */
+:root[littlefox] #nav-bar :is(#home-button, #unified-extensions-button, #PanelUI-button)
+{
+    display: none !important;
+}
+
+/* Only the close button. Double-clicking an empty part of the toolbar still maximises the
+   window, and clicking it on the taskbar minimises it. (Windows only: on a Mac the
+   system draws the three buttons as one, so they can't be taken out one by one.) */
+@media (-moz-platform: windows)
+{
+    :root[littlefox] :is(.titlebar-min, .titlebar-max, .titlebar-restore)
+    {
+        display: none !important;
+    }
+}
+
+/* The bookmarks bar, and the loading screen: a quick look should be there at once */
+:root[littlefox] #PersonalToolbar,
+:root[littlefox]::after
+{
+    display: none !important;
+}
+
+/* ---------- Address bar ----------
+   Of the icons, only the security one: no bookmark star, reader view, install or site
+   permissions. (Permissions do show while a site is using your camera, microphone or
+   location.) */
+:root[littlefox] #urlbar
+{
+    #identity-permission-box:not([hasSharingIcon])
+    {
+        display: none !important;
+    }
+
+    /* Invisible and taking no space, but not gone: Ctrl+D opens its box from the star */
+    #page-action-buttons
+    {
+        position: absolute !important;
+        inset-inline-end: 0 !important;
+        visibility: hidden !important;
+    }
+}
+
+/* ---------- The "Open in Firefox" button ---------- */
+#littlefox-move-button
+{
+    list-style-image: url("../icons/square-arrow-out-up-right.svg") !important;
+    flex-direction: row-reverse !important;
+    align-items: center !important;
+    align-self: center !important;
+    gap: 6px !important;
+    height: 28px !important;
+    padding: 0 10px 0 12px !important;
+    margin-inline: 6px !important;
+    border-radius: var(--dia-radius) !important;
+    background-color: var(--dia-fill-rest) !important;
+    transition: background-color var(--dur-micro) var(--ease-micro) !important;
+
+    &:hover
+    {
+        background-color: var(--dia-fill-hover) !important;
+    }
+
+    &:hover:active
+    {
+        background-color: var(--dia-fill-press) !important;
+    }
+
+    > .toolbarbutton-icon
+    {
+        width: 14px !important;
+        height: 14px !important;
+        padding: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        outline: none !important;
+    }
+
+    > .toolbarbutton-text
+    {
+        display: flex !important;
+        align-items: center !important;
+        background: none !important;
+        box-shadow: none !important;
+        outline: none !important;
+        padding: 0 !important;
+        font-size: var(--dia-text-normal) !important;
+        font-weight: 600 !important;
+        line-height: normal !important;
+        height: auto !important;
+        margin: 0 !important;
+    }
+}

@@ -1,0 +1,7 @@
+/* The media player. Its behaviour is in JS/media_player.uc.js. */
+
+@import "small-player.css";   /* the picture and moving bars in the toolbar */
+@import "card.css";           /* the big player that opens when you hover */
+@import "controls.css";       /* what's on it: buttons, seek bar, volume */
+@import "other-tabs.css";     /* more tabs with media, listed under it */
+@import "icons.css";          /* the drawings on the buttons */

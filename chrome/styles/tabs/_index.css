@@ -1,0 +1,12 @@
+/* The tab bar. Put a line between comment marks to turn that part off. */
+
+@import "tab-bar.css";      /* the bar itself: space, edges */
+@import "tab.css";          /* one tab: width, the attached shape, title, close button */
+@import "open-close.css";   /* tabs springing open and closing */
+@import "pinned.css";       /* pinned tabs: floating squares */
+@import "sound.css";        /* the icon on a tab that plays sound */
+@import "counter.css";      /* the number of open tabs */
+@import "groups.css";       /* tab groups */
+@import "split-tabs.css";   /* the two tabs of a split view */
+@import "spaces.css";       /* the coloured dots */
+@import "faded.css";        /* sleeping tabs, and the pulse while tabs are being tidied */

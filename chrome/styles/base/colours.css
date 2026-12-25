@@ -1,0 +1,58 @@
+/* ==================== Colours ====================
+   The colours everything shares, worked out from the current theme (Adaptive Tab Bar Colour
+   sets that from the page). To change how strong they are, use settings.css. */
+:root
+{
+    /* The frame round the window: the theme's own colour, a bit darker */
+    --dia-frame-color: color-mix(in srgb,
+                                 var(--lwt-accent-color, var(--toolbox-background-color, rgb(28 27 34))),
+                                 black calc(var(--dia-tabstrip-shade) * 100%));
+
+    /* Glass: one colour for everything that floats. The frame colour, pushed towards black
+       behind light text or white behind dark text */
+    --dia-glass-text: var(--toolbar-text-color, white);
+    --dia-glass-push: oklch(from var(--dia-glass-text) clamp(0, (0.6 - l) * 1000, 1) 0 0);
+    --dia-glass-color: color-mix(in srgb, var(--dia-frame-color), var(--dia-glass-push) 22%);
+    --dia-glass: color-mix(in srgb, var(--dia-glass-color) var(--dia-glass-opacity), transparent);
+    /* for panels where nothing blurs the page behind them (Mac, or transparency off) */
+    --dia-glass-solid: color-mix(in srgb, var(--dia-glass-color) 96%, transparent);
+    --dia-glass-edge: color-mix(in srgb, var(--dia-glass-text) 13%, transparent);
+    --dia-glass-filter: blur(var(--dia-glass-blur)) saturate(40%); /* mostly light, little colour: no patches */
+}
+
+/* What Firefox itself draws in its accent colour */
+#main-window
+{
+    --color-accent-primary: var(--dia-accent) !important;
+    --color-accent-primary-hover: color-mix(in srgb, var(--dia-accent), currentColor 12%) !important;
+    --color-accent-primary-active: color-mix(in srgb, var(--dia-accent), currentColor 22%) !important;
+    --focus-outline-color: var(--dia-accent) !important;
+    --toolbar-field-border-color-focus: var(--dia-accent) !important;
+    --link-color: var(--dia-accent) !important;
+
+    .urlbar,
+    .urlbarView,
+    .urlbarView-row
+    {
+        --link-color: var(--dia-accent) !important;
+        --urlbarview-url-color: var(--dia-accent) !important;
+    }
+}
+
+/* The colours a space can have (they're Firefox's container colours). Used by the dots in
+   the tab bar, the menus and the command bar. */
+.dia-space,
+.dia-space-colour,
+.urlbarView-favicon[data-color]
+{
+    --space-color: color-mix(in srgb, currentColor 70%, transparent);
+
+    &[data-color="blue"]      { --space-color: #37adff; }
+    &[data-color="turquoise"] { --space-color: #00c79a; }
+    &[data-color="green"]     { --space-color: #51cd00; }
+    &[data-color="yellow"]    { --space-color: #ffcb00; }
+    &[data-color="orange"]    { --space-color: #ff9f00; }
+    &[data-color="red"]       { --space-color: #ff613d; }
+    &[data-color="pink"]      { --space-color: #ff4bda; }
+    &[data-color="purple"]    { --space-color: #af51f5; }
+}

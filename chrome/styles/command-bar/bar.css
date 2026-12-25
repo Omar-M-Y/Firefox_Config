@@ -1,0 +1,93 @@
+/* ==================== Command bar ====================
+   It's Firefox's address bar, floated to the middle of the window over a dimmed page (the
+   dimming: page/page-area.css). Its glass is in toolbar/address-bar-open.css, as the two share
+   it. Width and place: --commandbar-... in settings.css. */
+
+/* Firefox keeps the toolbar below the page. The bar lives in the toolbar, so the toolbar comes
+   forward while the bar is there. */
+:root:has(#urlbar[commandbar]) #navigator-toolbox
+{
+    z-index: 10 !important;
+}
+
+/* The bar leaves an empty space in the toolbar: keep its height, so nothing moves */
+#urlbar-container:has(> #urlbar[commandbar])
+{
+    box-sizing: content-box !important;
+    min-height: var(--urlbar-height) !important;
+}
+
+#urlbar[commandbar]
+{
+    position: fixed !important;
+    inset: var(--commandbar-top) auto auto calc(50vw - var(--commandbar-width) / 2) !important; /* centred */
+    translate: none !important;
+    margin: 0 !important;
+    width: var(--commandbar-width) !important;
+    --urlbar-width: var(--commandbar-width) !important;
+    z-index: 1000 !important;
+    animation: none !important; /* its parts move, see below */
+
+    &[commandbar-closing]
+    {
+        pointer-events: none !important;
+    }
+}
+
+/* ---------- Opening and closing ----------
+   The bar settles into place and its list rolls down from it. In the toolbar, only the list
+   does. (Fading the bar as a whole would switch off its blur until it's done, so each
+   part fades by itself.) */
+#urlbar[commandbar] > :is(.urlbar-background, .urlbar-input-container)
+{
+    animation: dia-bar-in var(--dur-ui) var(--spring-settle) backwards;
+}
+
+#urlbar[commandbar-closing] > :is(.urlbar-background, .urlbar-input-container)
+{
+    animation: dia-fade-out var(--dur-micro) var(--ease-micro) both;
+}
+
+#urlbar > .urlbarView > :is(.urlbarView-background, .urlbarView-results, #dia-cb-tiles)
+{
+    transition: opacity var(--dur-micro) var(--ease-micro),
+                clip-path var(--dia-menu-time) var(--spring-settle);
+    clip-path: inset(0 -20px -20px -20px); /* all of it, and a bit round it for focus rings */
+
+    @starting-style
+    {
+        opacity: 0;
+        clip-path: inset(0 -20px 100% -20px); /* cut off from the bottom up: nothing yet */
+    }
+}
+
+/* The glass behind the list. Where it ends up is Firefox's own shape: it hides the part that
+   overlaps the typing row, and leaves room for the shadow. */
+#urlbar > .urlbarView > .urlbarView-background
+{
+    clip-path: inset(var(--urlbar-joint-background-overlap)
+                     calc(-1 * var(--urlbar-joint-background-shadow-margin))
+                     calc(-1 * var(--urlbar-joint-background-shadow-margin))) !important;
+
+    @starting-style
+    {
+        clip-path: inset(var(--urlbar-joint-background-overlap)
+                         calc(-1 * var(--urlbar-joint-background-shadow-margin))
+                         100%) !important;
+    }
+}
+
+/* With tiles, they and the list below them start a moment after the glass, so nothing shows
+   below its edge */
+#urlbar > .urlbarView > #dia-cb-tiles { transition-delay: calc(20ms * var(--dia-motion)); }
+#urlbar > .urlbarView:has(> #dia-cb-tiles:not([hidden])) > .urlbarView-results { transition-delay: calc(40ms * var(--dia-motion)); }
+
+@keyframes dia-bar-in
+{
+    from { opacity: 0; translate: 0 -6px; }
+}
+
+@keyframes dia-fade-out
+{
+    to { opacity: 0; }
+}

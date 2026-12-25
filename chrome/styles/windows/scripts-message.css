@@ -1,0 +1,30 @@
+/* ==================== "Your custom scripts aren't running" ====================
+   A Firefox update can remove the two files that start the scripts in JS/, which stops all of
+   them at once. This message works without them: JS/update_check.uc.js marks every window as it
+   opens, and a window without the mark shows this after a few seconds, for a while. */
+#main-window:not([dia-scripts])::before
+{
+    content: "Your custom scripts aren't running. Close Firefox and run the install script again.";
+    position: fixed;
+    inset: auto auto 24px 50%;
+    translate: -50% 0;
+    z-index: 2147483000;
+    padding: 11px 20px;
+    border-radius: var(--dia-radius, 10px);
+    background-color: rgb(38 38 43);
+    color: rgb(251 251 254);
+    font: menu;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 12px 32px rgb(0 0 0 / 0.4);
+    pointer-events: none;
+    opacity: 0;
+    animation: dia-check-message 25s 6s ease both;
+}
+
+@keyframes dia-check-message
+{
+    0%, 100% { opacity: 0; }
+    2%, 96%  { opacity: 1; }
+}

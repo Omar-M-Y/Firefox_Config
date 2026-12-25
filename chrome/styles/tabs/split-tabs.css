@@ -1,0 +1,108 @@
+/* ==================== The two tabs of a split view ====================
+   (The split itself, with its toolbars: page/split-view.css) */
+
+/* ---------- While you're on another tab ----------
+   An ordinary pair, with a short line underneath to show they belong together */
+tab-split-view-wrapper
+{
+    outline: none !important;
+    margin: 0px !important;
+    padding: 0px !important;
+    gap: 0px !important;
+    background-color: transparent !important;
+
+    &:not([hasactivetab])
+    {
+        border-radius: 2px !important;
+        box-shadow: inset 0 -2px 0 color-mix(in srgb, currentColor 35%, transparent) !important;
+    }
+
+    & > .tabbrowser-tab
+    {
+        --tab-min-height: inherit !important;
+
+        & .tab-stack
+        {
+            border: none !important;
+            padding: 0px !important;
+
+            .tab-background
+            {
+                min-height: var(--tab-min-height) !important;
+            }
+
+            .tab-content
+            {
+                padding-inline: var(--tab-padding-inline) !important;
+            }
+        }
+    }
+
+    /* no close buttons: the toolbars above the pages have them */
+    .tabbrowser-tab .tab-close-button
+    {
+        display: none !important;
+    }
+}
+
+/* ---------- While you're in the split ----------
+   One rounded pill cut in two. The side you're on is the toolbar's colour, the other a shade
+   off it, so you can see which page has the keyboard.
+   (.tabbrowser-tab twice: outranks the hover colour of unselected tabs.) */
+#tabbrowser-tabs tab-split-view-wrapper[hasactivetab] > .tabbrowser-tab.tabbrowser-tab
+{
+    z-index: 2 !important;
+    /* as tall as a normal tab (Firefox leaves 8px above and below) */
+    align-self: stretch !important;
+    padding-block: 0 !important;
+    margin-block: 0 !important;
+
+    .tab-background
+    {
+        background: color-mix(in srgb, var(--toolbar-background-color), currentColor 9%) !important;
+        clip-path: none !important;
+        margin-inline: 0 !important;
+        /* inside the normal tab height, so the tab row doesn't grow */
+        margin-block: 2px !important;
+        min-height: 0 !important;
+        /* a faint edge, as soft as the other tabs', so the pill still reads on a light
+           tab bar */
+        outline: none !important;
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 8%, transparent) !important;
+    }
+
+    &[visuallyselected] .tab-background
+    {
+        background: var(--toolbar-background-color) !important;
+    }
+
+    &:nth-child(1 of .tabbrowser-tab) .tab-background
+    {
+        border-radius: var(--dia-radius) 0 0 var(--dia-radius) !important;
+    }
+
+    &:nth-child(2 of .tabbrowser-tab) .tab-background
+    {
+        border-radius: 0 var(--dia-radius) var(--dia-radius) 0 !important;
+        /* one line where the halves meet, not two */
+        box-shadow: inset -1px 0 0 0 color-mix(in srgb, currentColor 8%, transparent),
+                    inset 0 1px 0 0 color-mix(in srgb, currentColor 8%, transparent),
+                    inset 0 -1px 0 0 color-mix(in srgb, currentColor 8%, transparent) !important;
+    }
+}
+
+/* ---------- While the pair is being dragged ----------
+   Firefox lifts it out of the row; keep it the height of a normal tab, where the tabs are,
+   instead of shrinking and jumping to the top */
+#tabbrowser-tabs tab-split-view-wrapper[dragtarget]
+{
+    height: var(--tab-min-height, 32px) !important;
+
+    > .tabbrowser-tab
+    {
+        align-self: stretch !important;
+        height: 100% !important;
+        padding-block: 0 !important;
+        margin-block: 0 !important;
+    }
+}

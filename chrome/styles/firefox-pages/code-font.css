@@ -1,0 +1,14 @@
+/* ==================== Code font ====================
+   GitHub and many code sites ask for Apple's "SF Mono" font first. The copy on this Windows PC
+   draws the wrong characters in Firefox, which garbled all code. This makes Firefox use
+   Consolas whenever a page asks for SF Mono. (On a Mac this does nothing: it has no Consolas,
+   and pages use the next font they ask for.) */
+@font-face { font-family: "SF Mono";        src: local("Consolas");             font-weight: 400; font-style: normal; }
+@font-face { font-family: "SF Mono";        src: local("Consolas Bold");        font-weight: 700; font-style: normal; }
+@font-face { font-family: "SF Mono";        src: local("Consolas Italic");      font-weight: 400; font-style: italic; }
+@font-face { font-family: "SF Mono";        src: local("Consolas Bold Italic"); font-weight: 700; font-style: italic; }
+
+@font-face { font-family: "SFMono-Regular"; src: local("Consolas");             font-weight: 400; font-style: normal; }
+@font-face { font-family: "SFMono-Regular"; src: local("Consolas Bold");        font-weight: 700; font-style: normal; }
+@font-face { font-family: "SFMono-Regular"; src: local("Consolas Italic");      font-weight: 400; font-style: italic; }
+@font-face { font-family: "SFMono-Regular"; src: local("Consolas Bold Italic"); font-weight: 700; font-style: italic; }

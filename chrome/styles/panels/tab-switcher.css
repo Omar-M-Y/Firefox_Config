@@ -1,0 +1,98 @@
+/* ==================== Ctrl+Tab ====================
+   A row of page pictures, last used first. Turned on in user.js
+   (browser.ctrlTab.sortByRecentlyUsed). JS/tabs_switcher.uc.js sets its size, so if you change
+   the spaces here, change the sizes at the top of that file too. */
+#ctrlTab-panel
+{
+    --panel-padding: 10px !important;
+    font-weight: normal !important;
+}
+
+#ctrlTab-previews
+{
+    row-gap: 0 !important;
+}
+
+#ctrlTab-showAll-container
+{
+    display: none !important;
+}
+
+.ctrlTab-preview
+{
+    text-shadow: none !important;
+}
+
+/* Picture on top; icon and title in a line under it */
+.ctrlTab-preview-inner
+{
+    display: grid !important;
+    grid-template: auto 28px / auto minmax(0, 1fr);
+    align-items: center;
+    margin: 0 !important;
+    padding: 8px 8px 0 !important;
+    border: none !important;
+    border-radius: var(--dia-radius) !important;
+    opacity: 0.72;
+    transition: background-color var(--dur-micro) var(--ease-micro), opacity var(--dur-micro) var(--ease-micro);
+}
+
+.ctrlTab-canvas
+{
+    grid-column: 1 / -1;
+    margin: 0 !important;
+    border-radius: var(--dia-radius);
+    overflow: clip;
+    box-shadow: 0 0 0 1px var(--dia-line) !important;
+    color: inherit !important;
+    /* the site's icon shows while there's no picture */
+    background: var(--dia-tab-icon) center / 28px no-repeat var(--dia-fill-rest) !important;
+    -moz-context-properties: fill;
+    fill: currentColor;
+
+    > :is(img, canvas)
+    {
+        display: block;
+        object-fit: cover;
+        object-position: top;
+    }
+}
+
+.ctrlTab-favicon-container
+{
+    grid-area: 2 / 1;
+}
+
+.ctrlTab-favicon[src]
+{
+    width: 14px !important;
+    height: 14px !important;
+    margin: 0 !important;
+    margin-inline: 2px 6px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 3px !important;
+    background: none !important;
+    -moz-context-properties: fill;
+    fill: currentColor;
+}
+
+.ctrlTab-label
+{
+    grid-area: 2 / 2;
+    margin: 0 !important;
+    font-size: var(--dia-text-normal);
+    text-align: start !important;
+}
+
+/* The one you'll switch to */
+.ctrlTab-preview:focus > .ctrlTab-preview-inner
+{
+    opacity: 1;
+    background-color: var(--dia-fill-selected) !important;
+
+    .ctrlTab-label
+    {
+        font-weight: 600;
+    }
+}

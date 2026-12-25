@@ -1,0 +1,110 @@
+/* ==================== Other tabs with media ====================
+   Listed under the big player; click one to show it there. */
+.dia-media-others
+{
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    overflow-y: auto; /* many tabs in a short window */
+    padding: 5px;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+
+    &[hidden]
+    {
+        display: none;
+    }
+}
+
+.dia-media-row
+{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+    min-height: 38px;
+    padding: 3px 4px 3px 6px;
+    border-radius: var(--dia-radius);
+    cursor: pointer;
+
+    /* they drop in one after another as the player opens */
+    opacity: 0;
+    translate: 0 -6px;
+    transition: opacity var(--dur-ui) var(--ease-micro), translate var(--dur-panel) var(--spring-snappy),
+                background-color var(--dur-micro) var(--ease-micro);
+
+    .dia-media-list[open] &
+    {
+        opacity: 1;
+        translate: 0 0;
+        transition-delay: calc(var(--i, 0) * 35ms * var(--dia-motion)), calc(var(--i, 0) * 35ms * var(--dia-motion)), 0s;
+    }
+
+    &:hover
+    {
+        background-color: var(--dia-fill-hover);
+    }
+
+    /* the one showing in the player */
+    &[current]
+    {
+        background-color: var(--dia-fill-selected);
+    }
+
+    .dia-media-art
+    {
+        width: 26px;
+        height: 26px;
+        border-radius: var(--dia-radius);
+    }
+
+    .dia-media-text
+    {
+        flex: 1;
+    }
+
+    .dia-media-btn
+    {
+        width: 28px;
+        height: 28px;
+    }
+
+    /* moving bars only beside the ones that are playing */
+    &:not([playing]) .dia-media-bars
+    {
+        display: none;
+    }
+}
+
+.dia-media-text
+{
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+.dia-media-title,
+.dia-media-artist
+{
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dia-media-title
+{
+    font-size: var(--dia-text-normal);
+    font-weight: 600;
+}
+
+.dia-media-artist
+{
+    font-size: var(--dia-text-small);
+    opacity: 0.65;
+
+    &:empty
+    {
+        display: none;
+    }
+}

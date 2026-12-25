@@ -1,0 +1,66 @@
+/* ==================== Tabs opening and closing ====================
+   A new tab springs open, a little too wide and back, and nudges its neighbours. A closed one
+   goes quickly, so you can close several in a row, and the tabs after it slide over.
+   Times and bounce: --dia-tab-... in settings.css. */
+#tabbrowser-tabs[orient="horizontal"]
+{
+    --tab-width-transition: min-width var(--dia-tab-open-time) var(--dia-tab-ease),
+                            max-width var(--dia-tab-open-time) var(--dia-tab-ease),
+                            opacity var(--dur-micro) var(--ease-micro) !important; /* folding groups */
+
+    .tabbrowser-tab:not([pinned])
+    {
+        .tab-stack
+        {
+            transform-origin: bottom center;
+            transition: opacity var(--dur-micro) var(--ease-micro),
+                        translate var(--dur-ui) var(--spring-settle),
+                        scale var(--dia-tab-open-time) var(--dia-tab-bounce);
+        }
+    }
+}
+
+/* The icon and title give a little when you press a tab */
+.tabbrowser-tab .tab-content
+{
+    transition: scale var(--dia-tab-open-time) var(--dia-tab-bounce),
+                color var(--dia-colour-fade) ease !important;
+}
+
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned]):active .tab-content
+{
+    scale: 0.94;
+    transition: scale var(--dur-micro) var(--ease-micro),
+                color var(--dia-colour-fade) ease !important;
+}
+
+/* Closing (or, for a moment, not open yet) */
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned], [fadein])
+{
+    --tab-width-transition: min-width var(--dia-tab-close-time) var(--ease-micro),
+                            max-width var(--dia-tab-close-time) var(--ease-micro) !important;
+    visibility: visible !important; /* Firefox blanks it at once */
+    pointer-events: none;
+    overflow: clip !important;
+    overflow-clip-margin: var(--dia-radius) !important;
+
+    .tab-stack
+    {
+        opacity: 0;
+        translate: 0 6px;
+        scale: 0.85;
+        transition: opacity var(--dia-tab-close-time) var(--ease-micro),
+                    translate var(--dia-tab-close-time) var(--ease-micro),
+                    scale var(--dia-tab-close-time) var(--ease-micro);
+    }
+
+    :is(.tab-background, .tab-icon-image)
+    {
+        visibility: visible !important;
+    }
+
+    .tab-label
+    {
+        display: block !important;
+    }
+}

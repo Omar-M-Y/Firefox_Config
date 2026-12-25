@@ -1,0 +1,253 @@
+// ==UserScript==
+// @name           Split view toolbars
+// @description    Dia-style split view: while a split is open, the main toolbar row is
+//                 tucked away and each side gets its own toolbar on top of its card:
+//                 back, forward, reload, the address ("site / page title"), and on the
+//                 right buttons to swap the sides, open that side as its own tab, and
+//                 close it. Clicking a toolbar switches to that side; clicking its
+//                 address opens the command bar with that side's address (Ctrl+L does
+//                 the same for the side you're on). The main toolbar comes back as
+//                 soon as you leave the split. The split tabs in the tab bar lose their
+//                 close buttons. Moving another tab into a side ("Move Tab to Split
+//                 View" in the command bar) keeps the tab it replaces instead of
+//                 closing it. Styles: styles/page/split-view.css.
+// ==/UserScript==
+
+(function () {
+  if (!window.gBrowser) return;
+  const panels = document.getElementById("tabbrowser-tabpanels");
+  if (!panels) return;
+  const { html, siteOf, pictureOfPage, onClose } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/helpers.sys.mjs"
+  ).helpersFor(window);
+
+  const tabOf = panel => {
+    const browser = panel.querySelector("browser");
+    return browser ? gBrowser.getTabForBrowser(browser) : null;
+  };
+
+  // (icons are set in styles/page/split-view.css)
+  function button(cls, title, onClick) {
+    return html("button", {
+      class: "dia-pane-button " + cls,
+      title,
+      onclick(e) {
+        e.stopPropagation();
+        onClick(e);
+      },
+    });
+  }
+
+  function makeBar(panel) {
+    const tab = () => tabOf(panel);
+    const browser = () => tab()?.linkedBrowser;
+    const bar = html("div", "dia-pane-bar");
+
+    const nav = html("div", "dia-pane-nav");
+    nav.append(
+      button("dia-pane-back", "Back", () => browser()?.goBack()),
+      button("dia-pane-forward", "Forward", () => browser()?.goForward()),
+      button("dia-pane-reload", "Reload", () => {
+        const t = tab();
+        if (!t) return;
+        if (t.hasAttribute("busy")) t.linkedBrowser.stop();
+        else t.linkedBrowser.reload();
+      })
+    );
+
+    // The address: click to edit it in the command bar
+    const address = html("div", "dia-pane-address");
+    address.append(html("span", "dia-pane-host"), html("span", "dia-pane-title"));
+    address.addEventListener("click", e => {
+      e.stopPropagation();
+      const t = tab();
+      if (!t) return;
+      if (!t.selected) gBrowser.selectedTab = t;
+      setTimeout(() => window.openLocation?.(e), 0);
+    });
+
+    const actions = html("div", "dia-pane-actions");
+    actions.append(
+      button("dia-pane-swap", "Swap sides", () => tab()?.splitview?.reverseTabs("dia_toolbar")),
+      button("dia-pane-unsplit", "Open as its own tab", () => {
+        const t = tab();
+        t?.splitview?.unsplitTabs("dia_toolbar");
+        if (t) gBrowser.selectedTab = t;
+      })
+    );
+    const close = button("dia-pane-close", "Close", () => {
+      const t = tab();
+      if (t) gBrowser.removeTab(t, { animate: true });
+    });
+
+    bar.append(nav, address, actions, close);
+    // Click the toolbar: switch to this side. Middle-click: close it, like a tab.
+    bar.addEventListener("click", () => {
+      const t = tab();
+      if (t && !t.selected) gBrowser.selectedTab = t;
+    });
+    bar.addEventListener("auxclick", e => {
+      if (e.button == 1) close.click();
+    });
+    panel.prepend(bar);
+    return bar;
+  }
+
+  function fill(panel) {
+    const tab = tabOf(panel);
+    const bar = panel.querySelector(":scope > .dia-pane-bar") ?? makeBar(panel);
+    if (!tab) return;
+    const browser = tab.linkedBrowser;
+    bar.querySelector(".dia-pane-host").textContent = siteOf(browser.currentURI);
+    bar.querySelector(".dia-pane-title").textContent = tab.label;
+    bar.querySelector(".dia-pane-back").disabled = !browser.canGoBack;
+    bar.querySelector(".dia-pane-forward").disabled = !browser.canGoForward;
+    bar.toggleAttribute("busy", tab.hasAttribute("busy"));
+    bar.toggleAttribute("selected", tab.selected);
+    bar.toggleAttribute("pending", tab.hasAttribute("pending"));
+  }
+
+  // ---------- Each side's toolbar takes its own page's colour ----------
+  // The colour along the top edge of what's on screen (the most common one, so a logo doesn't
+  // throw it off), with black or white text, whichever reads better on it.
+  async function sample(browser) {
+    // (area left out: the part you can see. A given area counts from the top of the whole
+    // page, so it would keep the colour of a banner you've scrolled past.)
+    const canvas = await pictureOfPage(browser, { scale: 0.25, maxHeight: 2 }); // the top 8px
+    if (!canvas) return null;
+    const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+    const counts = new Map();
+    let best = null, bestCount = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const key = ((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3);
+      const entry = counts.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+      entry.n++; entry.r += data[i]; entry.g += data[i + 1]; entry.b += data[i + 2];
+      counts.set(key, entry);
+      if (entry.n > bestCount) { bestCount = entry.n; best = entry; }
+    }
+    if (!best) return null;
+    return [best.r / best.n, best.g / best.n, best.b / best.n].map(Math.round);
+  }
+
+  async function tint(panel) {
+    const tab = tabOf(panel);
+    if (!tab || tab.hasAttribute("pending") || !panel.classList.contains("split-view-panel-active")) return;
+    try {
+      const rgb = await sample(tab.linkedBrowser);
+      if (!rgb) return;
+      const [r, g, b] = rgb;
+      const light = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+      panel.style.setProperty("--dia-pane-bg", `rgb(${r} ${g} ${b})`);
+      panel.style.setProperty("--dia-pane-fg", light ? "rgb(21 20 26)" : "rgb(251 251 254)");
+      panel.toggleAttribute("dia-pane-light", light);
+    } catch (e) {
+      // the page isn't drawn yet, or can't be: keep the last colour
+    }
+  }
+
+  let tintTimer = 0;
+  function tintSoon(delay = 250) {
+    clearTimeout(tintTimer);
+    tintTimer = setTimeout(() => {
+      for (const panel of panels.querySelectorAll(".split-view-panel.split-view-panel-active")) tint(panel);
+    }, delay);
+  }
+  // Scrolling: check while it moves, and once more when it has settled
+  const inSplit = () => document.documentElement.hasAttribute("dia-split");
+  let scrollTimer = 0, settleTimer = 0;
+  function scrolled() {
+    if (!inSplit()) return;
+    scrollTimer ||= setTimeout(() => {
+      scrollTimer = 0;
+      tintSoon(0);
+    }, 200);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => tintSoon(0), 600);
+  }
+  panels.addEventListener("wheel", scrolled, { capture: true, passive: true });
+  panels.addEventListener("keyup", scrolled, true);
+  panels.addEventListener("mouseup", scrolled, true); // dragging the scroll bar
+  // Adaptive Tab Bar Colour has just recoloured the window: the page's top has changed
+  const themeChanged = () => { if (inSplit()) tintSoon(50); };
+  Services.obs.addObserver(themeChanged, "lightweight-theme-styling-update");
+  onClose(() => Services.obs.removeObserver(themeChanged, "lightweight-theme-styling-update"));
+  // Pages also change colour as they load or switch theme: check again every few
+  // seconds while you're in a split
+  setInterval(() => {
+    if (inSplit() && !document.hidden) tintSoon(0);
+  }, 2500);
+
+  let queued = false;
+  function refresh() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      // A split left with only one tab (its other side went somewhere without the
+      // split noticing) shows one half of the pill and a pane that isn't in it: turn it
+      // back into a normal tab, as Firefox does when a side is closed
+      for (const wrapper of gBrowser.tabContainer.querySelectorAll("tab-split-view-wrapper")) {
+        if (wrapper.tabs?.length < 2) {
+          console.warn("[Split view] a split had", wrapper.tabs?.length, "tab(s); unsplitting it");
+          try {
+            wrapper.unsplitTabs("dia_one_tab");
+          } catch (e) {
+            console.error("[Split view] couldn't unsplit:", e);
+          }
+        }
+      }
+      for (const panel of panels.querySelectorAll(".split-view-panel")) fill(panel);
+      // The main toolbar row is tucked away while you're in a split
+      document.documentElement.toggleAttribute("dia-split", !!gBrowser.selectedTab?.splitview);
+      if (gBrowser.selectedTab?.splitview) tintSoon();
+    });
+  }
+
+  // ---------- Moving a tab into a split keeps the tab it replaces ----------
+  // ("Move Tab to Split View" in the command bar, and anything else that replaces a
+  // side.) Firefox closes the replaced tab; here it's kept as a normal tab just after
+  // the split, and the new tab takes its side.
+  const Wrapper = customElements.get("tab-split-view-wrapper");
+  if (Wrapper && !Wrapper.prototype.__diaKeepReplaced) {
+    const replaceTab = Wrapper.prototype.replaceTab;
+    Wrapper.prototype.replaceTab = function (tabToReplace, newTab) {
+      try {
+        const browser = (this.ownerDocument?.defaultView ?? window).gBrowser;
+        const tabs = [...this.tabs];
+        const side = tabs.indexOf(tabToReplace);
+        const other = tabs.find(t => t != tabToReplace);
+        // Firefox's "choose a tab" page in an empty side, and blank new tabs, are
+        // meant to go: replace those the normal way
+        const url = tabToReplace?.linkedBrowser?.currentURI?.spec ?? "";
+        const throwaway = /^about:(opentabs|newtab|home|blank)$/.test(url);
+        if (throwaway || side < 0 || !other || newTab == other || newTab == tabToReplace) {
+          return replaceTab.call(this, tabToReplace, newTab);
+        }
+        this.unsplitTabs("dia_replace");
+        browser.addTabSplitView(side == 0 ? [newTab, other] : [other, newTab], { insertBefore: tabToReplace });
+        browser.selectedTab = newTab;
+        return undefined;
+      } catch (e) {
+        console.error("[Split view] couldn't keep the replaced tab:", e);
+        return replaceTab.call(this, tabToReplace, newTab);
+      }
+    };
+    Wrapper.prototype.__diaKeepReplaced = true;
+  }
+
+  for (const type of ["TabSelect", "TabAttrModified", "TabSplitViewActivate", "TabSplitViewDeactivate", "TabClose"]) {
+    gBrowser.tabContainer.addEventListener(type, refresh);
+  }
+  window.addEventListener("TabSplitViewActivate", refresh);
+  window.addEventListener("TabSplitViewDeactivate", refresh);
+  // Back/forward availability changes when a side navigates
+  gBrowser.addTabsProgressListener({
+    onLocationChange: refresh,
+    onStateChange: refresh,
+  });
+  // Panels added or removed, and panels becoming split ones (only these, so the bars'
+  // own text changes don't set this off again)
+  new MutationObserver(refresh).observe(panels, { childList: true });
+  new MutationObserver(refresh).observe(panels, { subtree: true, attributes: true, attributeFilter: ["class", "column"] });
+  refresh();
+})();

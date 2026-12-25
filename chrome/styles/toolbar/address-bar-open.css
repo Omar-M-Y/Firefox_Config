@@ -1,0 +1,58 @@
+/* ==================== The address bar while you type in it ====================
+   It comes forward as one whole box, a few px bigger on every side, so its top reaches over
+   the bottom of the tabs. What's behind it fades back meanwhile: the tabs, the other toolbar
+   buttons, and the page (page/page-area.css). How much: --dia-urlbar-focus-fade. */
+#TabsToolbar > .toolbar-items,
+#nav-bar-customization-target > :not(#urlbar-container),
+#nav-bar > :not(#nav-bar-customization-target),
+#PersonalToolbar > *
+{
+    transition: opacity var(--dur-ui) var(--ease-micro);
+}
+
+:root:not([littlefox]):has(#urlbar[popover-open]:not([commandbar]))
+{
+    #TabsToolbar > .toolbar-items,
+    #nav-bar-customization-target > :not(#urlbar-container),
+    #nav-bar > :not(#nav-bar-customization-target),
+    #PersonalToolbar > *
+    {
+        opacity: var(--dia-urlbar-focus-fade);
+    }
+}
+
+/* In the glass colour, but solid: its top is over the toolbar and its list over the page, so
+   if they were see-through the two would never match */
+#urlbar:is([commandbar], [popover-open])
+{
+    color: var(--dia-glass-text) !important;
+
+    > .urlbar-background,
+    > .urlbarView > .urlbarView-background
+    {
+        background-color: var(--dia-glass) !important;
+        backdrop-filter: var(--dia-glass-filter) !important;
+        border-color: var(--dia-glass-edge) !important;
+    }
+
+    &:not([commandbar]) > .urlbar-background,
+    &:not([commandbar]) > .urlbarView > .urlbarView-background
+    {
+        background-color: var(--dia-glass-color) !important;
+        backdrop-filter: none !important;
+    }
+}
+
+/* No room above it in a mini window, or with vertical tabs: there it only grows 2px */
+:root[littlefox] #urlbar[popover-open]:not([commandbar]) > .urlbar-background
+{
+    inset-block-start: -2px !important;
+}
+
+@media -moz-pref("sidebar.verticalTabs")
+{
+    #urlbar[popover-open]:not([commandbar]) > .urlbar-background
+    {
+        inset-block-start: -2px !important;
+    }
+}

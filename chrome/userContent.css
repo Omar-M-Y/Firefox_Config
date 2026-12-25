@@ -1,27 +1,9 @@
-/* ==================== Web page fixes ====================
-   userContent.css styles web pages (userChrome.css styles Firefox's own window).
+/* ==================== Pages ====================
+   userChrome.css styles Firefox's own window; this file styles what's shown inside a tab.
+   To turn something off, put its line between comment marks. GUIDE.md explains the rest. */
 
-   GitHub and many code sites ask for Apple's "SF Mono" font first. The copy on this
-   Windows PC draws the wrong characters in Firefox (Edge skips it), which garbled all
-   code. These rules make Firefox use Consolas whenever a page asks for SF Mono.
-
-   On a Mac, Consolas usually isn't installed, so these rules do nothing useful there
-   and pages fall back to the next font they ask for (Menlo) - delete this file on the
-   Mac if you'd rather keep Apple's real SF Mono. */
-
-/* The one corner size everything uses */
-@import "dia_corners.css";
-/* PDF viewer restyle from Natsumi (@import has to come before the other rules) */
-@import "natsumi/pdfjs.css";
-/* Settings and add-ons pages, restyled to match */
-@import "dia_pages.css";
-
-@font-face { font-family: "SF Mono";        src: local("Consolas");             font-weight: 400; font-style: normal; }
-@font-face { font-family: "SF Mono";        src: local("Consolas Bold");        font-weight: 700; font-style: normal; }
-@font-face { font-family: "SF Mono";        src: local("Consolas Italic");      font-weight: 400; font-style: italic; }
-@font-face { font-family: "SF Mono";        src: local("Consolas Bold Italic"); font-weight: 700; font-style: italic; }
-
-@font-face { font-family: "SFMono-Regular"; src: local("Consolas");             font-weight: 400; font-style: normal; }
-@font-face { font-family: "SFMono-Regular"; src: local("Consolas Bold");        font-weight: 700; font-style: normal; }
-@font-face { font-family: "SFMono-Regular"; src: local("Consolas Italic");      font-weight: 400; font-style: italic; }
-@font-face { font-family: "SFMono-Regular"; src: local("Consolas Bold Italic"); font-weight: 700; font-style: italic; }
+@import "styles/settings.css";                         /* the same settings as the window */
+@import "styles/base/corners.css";                     /* rounded corners on Firefox's own pages */
+@import "styles/firefox-pages/settings-and-addons.css"; /* Settings and Add-ons */
+@import "styles/firefox-pages/pdf-viewer.css";         /* the PDF viewer */
+@import "styles/firefox-pages/code-font.css";          /* fixes garbled code on GitHub (Windows) */

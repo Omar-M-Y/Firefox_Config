@@ -1,0 +1,192 @@
+/* ==================== Sidebar ====================
+   The strip of sidebar buttons, and a panel opened from it (bookmarks, history ...), are
+   rounded cards that float on top of the page, in the toolbar's colour. The page keeps its
+   size when they open, close or are resized.
+   (Not used with vertical tabs. Dragging a panel's edge: JS/page_sidebar.uc.js.) */
+
+@media not -moz-pref("sidebar.verticalTabs")
+{
+    #main-window #browser
+    {
+        position: relative;
+    }
+
+    #sidebar-container,
+    #sidebar-box,
+    #sidebar-splitter
+    {
+        --dia-sidebar-top: var(--dia-sidebar-inset);
+        --dia-sidebar-side: calc(var(--dia-frame-gap) + var(--dia-sidebar-inset));
+
+        position: absolute !important;
+        inset-block: var(--dia-sidebar-top) calc(var(--dia-frame-gap) + var(--dia-sidebar-inset)) !important;
+        margin: 0 !important;
+        z-index: 5 !important;
+    }
+
+    /* Split view: below the toolbars of the two sides */
+    :root[dia-split] :is(#sidebar-container, #sidebar-box, #sidebar-splitter)
+    {
+        --dia-sidebar-top: calc(var(--dia-sidebar-inset) + var(--dia-pane-bar-height) + 2px);
+    }
+
+    #sidebar-container,
+    #sidebar-box
+    {
+        padding: 0 !important;
+        border: none !important;
+        border-radius: var(--dia-radius) !important;
+        overflow: clip !important;
+        /* The toolbar's colour can be see-through, so it goes on top of the frame colour,
+           as it does in the toolbar itself */
+        background: linear-gradient(var(--toolbar-background-color), var(--toolbar-background-color))
+                    var(--dia-frame-color) !important;
+        color: var(--toolbar-text-color) !important;
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--toolbar-text-color) 12%, transparent),
+                    0 6px 24px rgb(0 0 0 / 0.28) !important;
+        transition: background-color var(--dia-colour-fade) ease,
+                    translate var(--dia-sidebar-slide) var(--dia-sidebar-curve, var(--dia-sidebar-bounce)),
+                    visibility 0s !important;
+    }
+
+    /* Slides in from its side of the window, and back out. Firefox can't animate something it
+       has taken away ("hidden"), so here a hidden sidebar waits, invisible, just outside the
+       window instead. */
+    #sidebar-container,
+    #sidebar-box
+    {
+        --dia-sidebar-away: calc(-100% - 24px);
+
+        &[sidebar-positionend]
+        {
+            --dia-sidebar-away: calc(100% + 24px);
+        }
+
+        &[hidden]
+        {
+            display: flex !important;
+            visibility: hidden !important;
+            translate: var(--dia-sidebar-away) 0;
+            pointer-events: none;
+            transition: background-color var(--dia-colour-fade) ease,
+                        translate var(--dia-sidebar-out) var(--ease-micro),
+                        visibility var(--dia-sidebar-out) !important;
+        }
+    }
+
+    /* A panel comes out from behind the strip */
+    #sidebar-box
+    {
+        --dia-sidebar-curve: var(--dia-sidebar-panel-bounce);
+        --dia-sidebar-away: calc(-100% - 70px);
+
+        &[sidebar-positionend]
+        {
+            --dia-sidebar-away: calc(100% + 70px);
+        }
+    }
+
+    #sidebar-container
+    {
+        --sidebar-launcher-border: none;
+        anchor-name: --dia-sidebar-strip;
+        z-index: 6 !important; /* over a panel sliding out from behind it */
+        inset-inline: var(--dia-sidebar-side) auto !important;
+
+        &[sidebar-positionend]
+        {
+            inset-inline: auto var(--dia-sidebar-side) !important;
+        }
+    }
+
+    #sidebar-box
+    {
+        anchor-name: --dia-sidebar-panel;
+        max-width: calc(100% - 90px) !important;
+        inset-inline: calc(anchor(--dia-sidebar-strip end, 0px) + var(--dia-sidebar-gap)) auto !important;
+
+        &[sidebar-positionend]
+        {
+            inset-inline: auto calc(anchor(--dia-sidebar-strip start, 0px) + var(--dia-sidebar-gap)) !important;
+        }
+
+        /* An open panel on its own, without the strip */
+        #sidebar-container[hidden] ~ &:not([hidden], [sidebar-positionend])
+        {
+            inset-inline: var(--dia-sidebar-side) auto !important;
+        }
+
+        #sidebar-container[hidden] ~ &[sidebar-positionend]:not([hidden])
+        {
+            inset-inline: auto var(--dia-sidebar-side) !important;
+        }
+    }
+
+    /* Drag the panel's edge to resize it */
+    #sidebar-splitter
+    {
+        width: 6px !important;
+        height: calc(100% - var(--dia-sidebar-top) - var(--dia-frame-gap) - var(--dia-sidebar-inset)) !important;
+        border: none !important;
+        border-radius: 999px !important;
+        inset-inline: calc(anchor(--dia-sidebar-panel end, 0px) - 3px) auto !important;
+
+        #sidebar-box[sidebar-positionend] ~ &
+        {
+            inset-inline: auto calc(anchor(--dia-sidebar-panel start, 0px) - 3px) !important;
+        }
+
+        &:hover
+        {
+            background-color: var(--dia-fill-press) !important;
+        }
+    }
+
+    /* Nothing left over in full screen, where Firefox shrinks the sidebar away */
+    :root:is([inDOMFullscreen], [fullscreenNavToolboxHidden]) #sidebar-container
+    {
+        box-shadow: none !important;
+    }
+
+    #sidebar-container > sidebar-main
+    {
+        background-color: transparent !important;
+        border: none !important;
+
+        /* The open panel's button: a soft tint instead of Firefox's accent colour */
+        --button-background-color-ghost-hover: var(--dia-fill-hover);
+        --button-background-color-ghost-active: var(--dia-fill-press);
+        --button-background-color-selected: var(--dia-fill-selected);
+        --button-background-color-hover: var(--dia-fill-press);
+        --button-background-color-active: var(--dia-fill-press);
+        --button-border-color-selected: transparent;
+        --button-border-color-hover: transparent;
+        --button-border-color-active: transparent;
+        --button-text-color-selected: currentColor;
+        --button-text-color-hover: currentColor;
+        --button-text-color-active: currentColor;
+        --button-border-radius: var(--dia-radius);
+    }
+
+    /* A panel's page fills its card */
+    #sidebar
+    {
+        border-radius: 0 !important;
+        outline: none !important;
+        box-shadow: none !important;
+        background-color: transparent !important;
+    }
+
+    /* The web page looks the same with or without the sidebar */
+    #tabbrowser-tabbox:is([sidebar-shown], [sidebar-panel-open])
+    {
+        margin-inline: 0 !important;
+
+        &, & :is(.browserContainer, .browserStack)
+        {
+            border-start-start-radius: 0 !important;
+            border-start-end-radius: 0 !important;
+            border-inline-width: 0 !important;
+        }
+    }
+}

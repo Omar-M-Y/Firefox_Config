@@ -1,0 +1,19 @@
+/* ==================== Motion ====================
+   The speeds and curves are in settings.css (2 Speed and 12 Curves). Which one for what:
+
+     hovering, pressing, fading, closing     --dur-micro   --ease-micro
+     the command bar, the address bar        --dur-ui      --spring-settle
+     menus, panels and lists, rolling down   --dia-menu-time  --spring-settle
+     split view, Glance, bigger things       --dur-panel   --spring-snappy
+
+   Only things on top of the page move, never the page itself: resizing a page while it
+   moves is slow and makes it jump. */
+
+/* Animations turned off in Windows or macOS: then nothing moves here either */
+@media (prefers-reduced-motion: reduce)
+{
+    :root
+    {
+        --dia-motion: 0;
+    }
+}

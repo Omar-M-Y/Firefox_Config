@@ -1,0 +1,32 @@
+/* ==================== Loading line ====================
+   The thin line along the top of the page while it loads (JS/page_loading_line.uc.js), in the
+   accent colour with a soft glow. */
+#dia-loading-bar
+{
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    z-index: 10;
+    height: var(--dia-loading-height);
+    pointer-events: none;
+    transform-origin: left center;
+    transform: scaleX(var(--dia-loading, 0));
+    background: linear-gradient(90deg,
+        color-mix(in srgb, var(--dia-accent) 30%, transparent),
+        var(--dia-accent));
+    box-shadow: 0 0 6px color-mix(in srgb, var(--dia-accent) 60%, transparent);
+    opacity: 0;
+    transition: transform var(--dur-panel) var(--ease-micro), opacity var(--dur-ui) var(--ease-micro);
+
+    &[loading]
+    {
+        opacity: 1;
+    }
+
+    /* finished: fill up, then fade */
+    &[done]
+    {
+        opacity: 0;
+        transition: transform var(--dur-ui) var(--ease-micro), opacity var(--dur-ui) var(--ease-micro) var(--dur-ui);
+    }
+}

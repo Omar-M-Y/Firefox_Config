@@ -3,6 +3,8 @@
 My Firefox setup: a Dia/Arc-style theme plus scripts that add features Firefox doesn't have.
 Built on Firefox 162 (release).
 
+To change or fix something, see [chrome/GUIDE.md](chrome/GUIDE.md).
+
 ## Install
 
 Close Firefox first. The scripts back up your current `chrome` folder and `user.js` in the
@@ -53,30 +55,38 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Spaces | Dots at the left of the tab bar, with the tab number by the window buttons (`dia.spaces.place` = `toolbar` or `right` moves them); `Ctrl+Alt+1`-`9`. + adds one, right-click a dot to edit it |
 | Split view | `Ctrl+Shift+=` split, `Ctrl+Shift+-` unsplit, `Ctrl+Shift+\` swap, `Ctrl+Alt+Left/Right` change side. Each side has its own toolbar in its page's colour |
 | Glance | `Alt`+click a link to preview it (`Option` on a Mac) |
-| Little Firefox | `Ctrl+Alt+N` (`Cmd+Option+N`); links from other apps open in it. `Ctrl+O` moves the page to the main window. Shows only the site's name until you hover over the address |
+| Little Firefox | `Ctrl+Alt+N` (`Cmd+Option+N`); links from other apps open in it. `Ctrl+O` moves the page to the main window. Its address bar shows only the security icon |
 | Tab groups | Click the chip to fold; new tabs join the group you're in |
 | Tidy tabs | `Ctrl+Alt+G` sorts loose tabs into groups with Firefox's on-device AI; again within a minute undoes it |
 | Archive | Tabs unused for 12 hours are archived; `Ctrl+Alt+A` opens the list |
 | Tab sleep | Tabs unused for 30 minutes are unloaded and fade; click to wake |
 | Copy link | `Ctrl+Shift+C` (`Cmd+Shift+C`), without tracking junk |
-| Media player | Right of the address bar while something plays; hover for the big one, middle-click to pause and remove it. Goes by itself after 5 minutes paused |
+| Media player | Right of the address bar while something plays; hover for the big one, a card in the colours of the artwork; middle-click to pause and remove it. Goes by itself after 5 minutes paused |
 | AI download names | Messy file names are tidied by a local model |
+| Simple address | The address bar shows only the site's name, centred; hover for the full address |
 | Address bar scrolling | Scroll over the address bar to change tab |
 | Address bar icons | Only show when you hover over the address bar; warnings always show |
-| Settings pages | `about:preferences` and `about:addons` in the same greys (`dia_pages.css`) |
+| Settings pages | `about:preferences` and `about:addons` in the same greys |
 | Ctrl+Tab switcher | Hold Ctrl and press Tab: your last used tabs as a row of page pictures; a quick press flips to the last tab |
-| Glass menus | The address bar list, menus and panels are see-through and blurred like the command bar (menus and panels: Windows 11 only, with Transparency effects on) |
-| Corners | One size everywhere: `--dia-radius` in `dia_corners.css` |
-| Update check | Runs by itself after a Firefox update and only speaks up if a feature broke; `check setup` in the command bar runs it any time |
+| Glass | The command bar, Ctrl+Tab and tab previews are see-through and blurred (the last two: Windows 11 only, with Transparency effects on). Menus and panels are solid |
+| Animations | Tabs and the sidebar are bouncy; menus and lists roll down from the top. `--dia-motion` in `settings.css` is the speed of all of them (0 = off) |
+| Accent colour | Follows the site you're on, taken from its icon |
+| Floating sidebar | Firefox's sidebar as cards over the page, which never moves or resizes |
+| Tab sound icon | Three small bars while a tab plays; click to mute |
+| Corners | One size everywhere: `--dia-radius` in `settings.css` |
+| Update check | Runs by itself after a Firefox update and only speaks up if a feature broke or a style file is missing; `check setup` in the command bar runs it any time |
 | Also | Extensions drawer, tab previews, loading line, loading screen, picture-in-picture and PDF viewer styles |
 
 Settings (hours, minutes, on/off) are in `chrome/user.js`, each with a comment.
 
 ## Layout
 
-- `chrome/userChrome.css` loads the `dia_*.css` files, one per feature
-- `chrome/userContent.css` styles pages: PDF viewer and code fonts
-- `chrome/JS/` the scripts; each one explains itself at the top
+- `chrome/GUIDE.md` how to change things, turn them off, and fix them
+- `chrome/styles/settings.css` every size, colour, corner and speed
+- `chrome/styles/` the look, one folder per area; each folder's `_index.css` lists its parts
+- `chrome/userChrome.css` loads those folders for Firefox's window, `chrome/userContent.css` for
+  pages (settings, PDF viewer, code fonts)
+- `chrome/JS/` one script per feature, named by area; each explains itself at the top
 - `chrome/utils/` and `firefox-program/` the script loader
 - `chrome/user.js` settings; the install scripts copy it to the profile folder
 

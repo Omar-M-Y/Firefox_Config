@@ -1,0 +1,30 @@
+/* ==================== Glass cards ====================
+   Ctrl+Tab and the cards when you rest the mouse on a tab, blurred like the command bar.
+
+   Each of these is a little window of its own, so the blur can't be done here like it is for
+   the command bar. Windows 11 does it instead (turned on in user.js:
+   widget.windows.mica.popups), and draws their corners, border and shadow. This only applies
+   while that's available: not on a Mac, or with Settings > Personalisation > Colours >
+   Transparency effects off. */
+@media (-moz-windows-mica-popups)
+{
+    :is(#ctrlTab-panel, #tab-preview-panel, #tabgroup-preview-panel, #tab-note-preview-panel)
+    {
+        --panel-background-color: var(--dia-glass) !important;
+        --panel-background: var(--panel-background-color) !important;
+        --panel-text-color: var(--dia-glass-text) !important;
+        --panel-color: var(--dia-glass-text) !important;
+
+        /* ask Windows for the blur, and leave the corners, border and shadow to it */
+        appearance: auto !important;
+        -moz-default-appearance: menupopup !important;
+        --panel-border-color: transparent !important;
+        --panel-border-radius: 0px !important;
+        --panel-box-shadow: none !important;
+        --panel-box-shadow-margin: 0px !important;
+        --panel-shadow: none !important;
+        --panel-shadow-margin: 0px !important;
+        /* the glass itself can't slide, so the contents don't either */
+        transform: none !important;
+    }
+}

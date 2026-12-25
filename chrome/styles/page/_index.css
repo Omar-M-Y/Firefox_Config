@@ -1,0 +1,10 @@
+/* Around the web page. Put a line between comment marks to turn that part off. */
+
+@import "page-area.css";            /* the page's rounded corners, and dimming it */
+@import "sidebar.css";              /* the sidebar floating over the page */
+@import "split-view.css";           /* two pages side by side, each with its own toolbar */
+@import "glance.css";               /* Alt+click: a quick look at a link */
+@import "loading-line.css";         /* the thin line while a page loads */
+@import "copied-message.css";       /* "Link copied" after Ctrl+Shift+C */
+@import "find-bar.css";             /* Ctrl+F */
+@import "picture-in-picture.css";   /* the floating video player */

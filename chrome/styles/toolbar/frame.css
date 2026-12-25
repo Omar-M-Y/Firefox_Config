@@ -1,0 +1,60 @@
+/* ==================== Frame ====================
+   The window is a shaded frame, and the toolbar and web page sit inside it as one rounded
+   card. (The page's own corners: page/page-area.css. The colour: base/colours.css.) */
+
+/* Frame colour behind the tabs/toolbar and around the card */
+#navigator-toolbox,
+#main-window #browser
+{
+    background-color: var(--dia-frame-color) !important;
+}
+
+#navigator-toolbox
+{
+    border-bottom: none !important; /* the full-width line under the toolbar */
+}
+
+/* The card: the toolbar and bookmarks bar at the top ... */
+#nav-bar,
+#PersonalToolbar
+{
+    margin-inline: var(--dia-frame-gap) !important;
+}
+
+#nav-bar
+{
+    border-radius: var(--dia-radius) var(--dia-radius) 0 0 !important;
+}
+
+/* ... and the page below it. (#main-window: only browser windows. The picture-in-picture
+   player also has something called "browser", which got the frame as a dark band.) */
+#main-window #browser
+{
+    padding: 0 var(--dia-frame-gap) var(--dia-frame-gap) !important;
+}
+
+/* Themes with a picture, also animated ones: Firefox paints the picture behind the tab bar, so
+   the frame is see-through there, with a light shade */
+#main-window[lwtheme-image]:not([theme-image-in-toolbox])
+{
+    & #navigator-toolbox
+    {
+        background-color: rgb(0 0 0 / var(--dia-theme-image-shade)) !important;
+    }
+
+    & #browser
+    {
+        background-color: transparent !important;
+    }
+}
+
+/* Changing colour from one site to the next: fades instead of jumping */
+#navigator-toolbox,
+#nav-bar,
+#PersonalToolbar,
+#main-window #browser,
+.tabbrowser-tab[visuallyselected] .tab-background
+{
+    transition: background-color var(--dia-colour-fade) ease,
+                color var(--dia-colour-fade) ease !important;
+}

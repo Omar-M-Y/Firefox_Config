@@ -1,0 +1,215 @@
+/* ==================== Settings ====================
+   Every size, colour and speed you're likely to want to change, in one place.
+   Change a value, save, restart Firefox. If you break a line, only that line stops
+   working, and GUIDE.md says how to get everything back.
+
+   In a value, var(--name) means "use the setting called --name". Colours can be written as
+   #37adff, rgb(55 173 255) or a name like silver.
+
+   Contents:  1 Corners   2 Speed    3 Text      4 Colours   5 Tabs     6 Toolbar
+              7 Command bar          8 Panels    9 Media    10 Page    11 Windows
+             12 Curves of the animations
+
+   (Settings that are on / off or in minutes, like how soon a tab goes to sleep, are in
+   user.js. The next lines only say which pages this is for: Firefox's own, not websites.) */
+@-moz-document url-prefix("chrome://"),
+               url-prefix("about:preferences"), url-prefix("about:settings"),
+               url-prefix("about:addons"), url-prefix("about:newtab"), url-prefix("about:home"),
+               url-prefix("about:privatebrowsing"), url-prefix("about:config"),
+               url-prefix("about:support"), url-prefix("about:downloads"),
+               url-prefix("about:logins"), url-prefix("about:protections"),
+               url-prefix("about:profiles"), url-prefix("about:firefoxview"),
+               url-prefix("about:neterror"), url-prefix("about:certerror"),
+               url-prefix("about:sessionrestore"), url-prefix("about:welcomeback")
+{
+:root
+{
+    /* ==================== 1 Corners ====================
+       One corner for everything: tabs, buttons, bars, menus, cards, the frame.
+       Lower is squarer, 0 is square; from about 12px the toolbar buttons become circles.
+       (The PDF viewer has its own copy, at the top of firefox-pages/pdf-viewer.css.
+       Windows draws the corners of windows, Ctrl+Tab and tab previews itself, always 8px.) */
+    --dia-radius: 10px;
+
+    /* ==================== 2 Speed ====================
+       1 is normal, 0.7 quicker, 1.5 slower, 0 turns the animations off */
+    --dia-motion: 1;
+    /* hovering, pressing, fading, closing */
+    --dur-micro: calc(120ms * var(--dia-motion));
+    /* the command bar, cards */
+    --dur-ui: calc(220ms * var(--dia-motion));
+    /* menus and lists rolling down */
+    --dia-menu-time: calc(280ms * var(--dia-motion));
+    /* bigger things: panels, split view, Glance */
+    --dur-panel: calc(280ms * var(--dia-motion));
+    /* a tab opening, and closing (never quite 0: Firefox waits for the animation to end
+       before it removes a closed tab) */
+    --dia-tab-open-time: max(1ms, calc(600ms * var(--dia-motion)));
+    --dia-tab-close-time: max(1ms, calc(130ms * var(--dia-motion)));
+    /* the sidebar sliding in, and out */
+    --dia-sidebar-slide: calc(650ms * var(--dia-motion));
+    --dia-sidebar-out: var(--dur-ui);
+    /* the toolbar changing colour from one site to the next. 0s: at once */
+    --dia-colour-fade: 200ms;
+
+    /* ==================== 3 Text ==================== */
+    --dia-text-small: 11px;
+    --dia-text-normal: 12px;
+    --dia-text-title: 13px;
+    --dia-text-heading: 15px;
+
+    /* ==================== 4 Colours ====================
+       The accent: loading line, selected tile, playing glow, focus rings. It's the colour
+       of the site you're on, from its icon (JS/page_accent.uc.js).
+       For one fixed colour instead: --dia-accent: #c8c8d0; */
+    --dia-accent: oklch(from var(--toolbar-text-color, white)
+                        clamp(0.52, (l - 0.5) * 1000, 0.8)
+                        calc(0.15 * var(--dia-accent-colour, 0))
+                        var(--dia-accent-hue, 0));
+
+    /* Highlights: how strongly the text colour shows through, on something that always has
+       a background, under the mouse, selected, and pressed. And thin lines and edges. */
+    --dia-fill-rest: color-mix(in srgb, currentColor 7%, transparent);
+    --dia-fill-hover: color-mix(in srgb, currentColor 11%, transparent);
+    --dia-fill-selected: color-mix(in srgb, currentColor 15%, transparent);
+    --dia-fill-press: color-mix(in srgb, currentColor 20%, transparent);
+    --dia-line: color-mix(in srgb, currentColor 12%, transparent);
+
+    /* Glass: the command bar, Ctrl+Tab and cards. How solid it is (lower lets more of the
+       page through, 100% is no glass), and how blurred the page behind it is. Menus and
+       panels are solid (panels/menus.css says why). */
+    --dia-glass-opacity: 88%;
+    --dia-glass-blur: 60px;
+
+    /* Shadows: small pop-ups, and big cards */
+    --dia-shadow-popup: 0 12px 32px rgb(0 0 0 / 0.38);
+    --dia-shadow-card: 0 16px 44px rgb(0 0 0 / 0.5);
+
+    /* How much darker the frame and tab bar are than the toolbar (0: the same), and the
+       same for themes with a picture */
+    --dia-tabstrip-shade: 0.18;
+    --dia-theme-image-shade: 0.12;
+
+    /* ==================== 5 Tabs ==================== */
+    /* width of a tab; they only shrink when there are too many to fit. Try 140-200px */
+    --dia-tab-width: 160px;
+    /* space above the tabs (on a Mac: see the end of this file) */
+    --dia-tabs-top-space: 4px;
+    /* the sound icon: its size, and how strongly it shows until the mouse is on it (0 to 1) */
+    --dia-sound-size: 11px;
+    --dia-sound-fade: 0.7;
+    /* tab groups: the longest a name chip gets, and how strongly it's tinted */
+    --dia-group-chip-width: 150px;
+    --dia-group-tint: 22%;
+    /* spaces: size of a dot, and width of the pill for the one you're in */
+    --dia-space-dot: 8px;
+    --dia-space-pill: 22px;
+
+    /* ==================== 6 Toolbar ==================== */
+    /* width of the frame round the page. 0px: no frame */
+    --dia-frame-gap: 5px;
+    /* the icons (Firefox's own size is 16px) */
+    --dia-icon-size: 14px;
+    /* how visible the tabs and buttons stay while the address bar is open (1: no fade) */
+    --dia-urlbar-focus-fade: 0.4;
+
+    /* ==================== 7 Command bar ==================== */
+    --commandbar-width: min(720px, 80vw);
+    /* distance from the top of the window */
+    --commandbar-top: 18vh;
+    /* the square behind each site's icon */
+    --dia-tile-size: 46px;
+    /* how visible the page stays behind it, and behind the open address bar (1: no dimming) */
+    --dia-page-dim: 0.55;
+
+    /* ==================== 8 Panels ==================== */
+    --dia-preview-width: 260px;    /* the card when you rest the mouse on a tab */
+    --dia-archive-width: 380px;    /* the Archive ... */
+    --dia-archive-height: 480px;   /* ... and the tallest its list gets before it scrolls */
+    --dia-drawer-width: 330px;     /* the extensions panel ... */
+    --dia-drawer-columns: 3;       /* ... and how many are next to each other */
+
+    /* ==================== 9 Media ==================== */
+    --dia-media-size: 54px;        /* width of the small player in the toolbar */
+    --dia-media-art-size: 22px;    /* the picture in it */
+    --dia-media-card-width: 300px; /* the big player */
+
+    /* ==================== 10 Page ==================== */
+    /* Glance (Alt+click): the card's size, and how dark the page behind it gets (0 to 1) */
+    --dia-glance-width: min(1100px, 88%);
+    --dia-glance-height: 90%;
+    --dia-glance-dim: 0.35;
+    /* the loading line */
+    --dia-loading-height: 2px;
+    /* split view: height of each side's toolbar */
+    --dia-pane-bar-height: 38px;
+    /* the sidebar: space to the page's edges, and between the strip and an open panel */
+    --dia-sidebar-inset: 8px;
+    --dia-sidebar-gap: 6px;
+
+    /* ==================== 11 Windows ==================== */
+    /* mini windows: height of the bar, the empty space you can grab to move the window, and
+       the space next to the window buttons */
+    --littlefox-bar-height: 30px;
+    --littlefox-grab: 40px;
+    --littlefox-buttons-gap: 12px;
+    /* the loading screen: its colour, size of the logo, how long it stays once the window is
+       ready (raise it if you still see colours change), the fade, and the latest it lifts */
+    --dia-startup-color: rgb(28 27 34);
+    --dia-startup-logo: 88px;
+    --dia-startup-hold: 150ms;
+    --dia-startup-fade: 400ms;
+    --dia-startup-max: 4s;
+
+    /* ==================== 12 Curves ====================
+       How the animations move: the shape of the movement, not the time it takes. The long
+       lists are positions from 0 (start) to 1 (end); above 1 it goes past the end and comes
+       back, which is the bounce. For no bounce, use var(--spring-settle) instead. */
+    /* hovering, pressing, fading, closing */
+    --ease-micro: cubic-bezier(0.2, 0, 0, 1);
+    /* where you type and read (command bar, address bar, menus): slows into place, no bounce */
+    --spring-settle: cubic-bezier(0.22, 1, 0.36, 1);
+    /* split view, Ctrl+Tab and other small things: a hair past and back */
+    --spring-snappy: linear(0, 0.0258, 0.0904, 0.1783, 0.2777, 0.3801, 0.4796, 0.5724, 0.656, 0.7294,
+        0.7923, 0.8451, 0.8884, 0.9232, 0.9505, 0.9715, 0.9871, 0.9983, 1.006, 1.0109,
+        1.0137, 1.015, 1.0151, 1.0145, 1.0133, 1.0119, 1.0104, 1.0088, 1.0073, 1.006,
+        1.0048, 1.0037, 1);
+    /* tabs making room */
+    --dia-tab-ease: linear(0, 0.0281, 0.1007, 0.202, 0.319, 0.4412, 0.5607, 0.6718, 0.7709, 0.8558,
+        0.9258, 0.9811, 1.0226, 1.0519, 1.0706, 1.0805, 1.0835, 1.0813, 1.0752, 1.0668,
+        1.0571, 1.0468, 1.0369, 1.0276, 1.0193, 1.0122, 1.0063, 1.0016, 0.9982, 0.9957,
+        0.9941, 0.9933, 0.993, 0.9932, 0.9937, 0.9944, 0.9952, 0.9961, 0.9969, 0.9977,
+        1);
+    /* the tab itself, and letting go of one you pressed: livelier */
+    --dia-tab-bounce: linear(0, 0.0444, 0.1588, 0.3165, 0.4933, 0.6697, 0.8307, 0.9666, 1.0719, 1.1452,
+        1.1883, 1.2048, 1.1999, 1.1792, 1.1485, 1.1127, 1.0761, 1.0421, 1.0129, 0.9897,
+        0.9731, 0.9629, 0.9583, 0.9584, 0.962, 0.9679, 0.9751, 0.9826, 0.9898, 0.9961,
+        1.0011, 1.0048, 1.0072, 1.0084, 1.0086, 1.008, 1.0069, 1.0055, 1.0039, 1.0024,
+        1.0011, 1, 0.9992, 0.9986, 1);
+    /* the sidebar's strip of buttons */
+    --dia-sidebar-bounce: linear(0, 0.0431, 0.1532, 0.3033, 0.4705, 0.6366, 0.7882, 0.9167, 1.0178, 1.0905,
+        1.1364, 1.1589, 1.1624, 1.1516, 1.1313, 1.1056, 1.0781, 1.0516, 1.0279, 1.0082,
+        0.9931, 0.9826, 0.9763, 0.9736, 0.9738, 0.9761, 0.9798, 0.9841, 0.9886, 0.9928,
+        0.9965, 0.9995, 1.0017, 1.0032, 1.004, 1.0043, 1.0042, 1.0037, 1.0031, 1.0024,
+        1);
+    /* a sidebar panel: gentler, as it comes from further away */
+    --dia-sidebar-panel-bounce: linear(0, 0.0269, 0.0956, 0.1903, 0.2987, 0.4113, 0.521, 0.6232, 0.7148, 0.7942,
+        0.861, 0.9154, 0.9582, 0.9907, 1.0142, 1.0302, 1.0399, 1.0448, 1.046, 1.0445,
+        1.0411, 1.0367, 1.0316, 1.0265, 1.0214, 1.0168, 1.0126, 1.0091, 1.0061, 1.0036,
+        1.0017, 1.0003, 0.9992, 0.9985, 0.9981, 0.9979, 1);
+}
+
+/* ==================== Mac ====================
+   macOS draws a shorter tab bar, so the tabs get a bit more room there */
+@media (-moz-platform: macos)
+{
+    :root
+    {
+        /* height of the tabs. Try 34-40px */
+        --tab-min-height: 36px !important;
+        --dia-tabs-top-space: 6px;
+        /* space between the window buttons and what's next to them */
+        --dia-mac-buttons-gap: 10px;
+    }
+}
+}

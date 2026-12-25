@@ -1,0 +1,61 @@
+/* ==================== Sound icon ====================
+   The little icon on a tab that's playing something. Click it to mute the tab.
+     playing    three small bars, like the media player's; a speaker under the mouse
+     muted      a speaker with a cross
+     blocked    a small play sign: the page wants to play, click to let it
+   Its size and strength: --dia-sound-size and --dia-sound-fade in settings.css.
+
+   The drawing is a stencil (mask) over a patch of the text's colour, which also covers
+   Firefox's own icon. The shapes are in a 24 x 24 square; the speakers are Lucide's
+   (lucide.dev). */
+.tab-audio-button:is([soundplaying], [muted], [activemedia-blocked]),
+.tab-icon-overlay[pinned]:is([soundplaying], [muted], [activemedia-blocked]):not([crashed])
+{
+    background: currentColor !important;
+    mask: var(--dia-sound-icon) center / var(--dia-sound-size) no-repeat !important;
+    opacity: var(--dia-sound-fade) !important;
+    transition: opacity var(--dur-micro) var(--ease-micro) !important;
+    /* Firefox's own button: same colour, no box under the mouse */
+    --button-text-color-ghost: currentColor !important;
+    --button-text-color-ghost-hover: currentColor !important;
+    --button-text-color-ghost-active: currentColor !important;
+    --button-background-color-ghost-hover: transparent !important;
+    --button-background-color-ghost-active: transparent !important;
+
+    &[soundplaying]
+    {
+        --dia-sound-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'><path d='M5 10v4'/><path d='M12 5v14'/><path d='M19 8v8'/></svg>");
+    }
+
+    &:hover
+    {
+        opacity: 1 !important;
+        --dia-sound-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z'/><path d='M16 9a5 5 0 0 1 0 6'/></svg>");
+    }
+
+    &[muted]
+    {
+        --dia-sound-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z'/><path d='m22 9-6 6'/><path d='m16 9 6 6'/></svg>");
+    }
+
+    &[activemedia-blocked]
+    {
+        --dia-sound-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'><path d='M7 4.5v15L19 12z'/></svg>");
+    }
+}
+
+/* On a pinned tab it's a badge in the bottom corner of the site's icon, which has a round bite
+   taken out of it to make room */
+.tab-icon-overlay[pinned]:is([soundplaying], [muted], [activemedia-blocked]):not([crashed])
+{
+    top: 6px !important;
+    inset-inline-end: -6px !important;
+    padding: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.tabbrowser-tab[pinned]:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]) .tab-icon-stack > :not(.tab-icon-overlay)
+{
+    mask: radial-gradient(circle at 14px 14px, transparent 7px, black 7.5px) !important;
+}

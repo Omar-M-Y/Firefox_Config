@@ -1,0 +1,364 @@
+// ==UserScript==
+// @name           AI download names
+// @description    Arc-style tidy downloads: when a download finishes with a messy name
+//                 (IMG_4821.jpg, document(3).pdf, 8f3a9c21e7.zip ...), a small AI model
+//                 running on this computer suggests a clear name from the file name, the
+//                 site, the page you downloaded it from and, for PDFs, the title and
+//                 first page inside the file; then the file is renamed.
+//                 Nothing is sent online: it's Firefox's own local model (SmolLM2, the
+//                 one behind link previews), downloaded once from Mozilla the first time.
+//                 Right-click a download in the downloads panel for "Rename…" and
+//                 "Undo AI name".
+//                 Setting (about:config / user.js): dia.downloads.ai-rename
+//                   "messy" (default) - only names that look like codes or numbers
+//                   "all"             - every download
+//                   "off"             - never (Rename… still works)
+// ==/UserScript==
+
+(function () {
+  if (!window.gBrowser) return;
+  const { xul, siteOf, onClose } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/helpers.sys.mjs"
+  ).helpersFor(window);
+
+  window.__diaDownloadRename = true; // for update_check.uc.js
+
+  const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+  const { createEngine } = ChromeUtils.importESModule("chrome://global/content/ml/EngineProcess.sys.mjs");
+
+  const PREF = "dia.downloads.ai-rename";
+  const MAX_NAME = 60;
+  const AI_TIMEOUT_MS = 30 * 1000;
+  const BAD_CHARS = /[<>:"/\\|?*\u0000-\u001f]/g;
+
+  // ---------- Which names need tidying ----------
+
+  function splitName(fileName) {
+    const dot = fileName.lastIndexOf(".");
+    if (dot <= 0) return { base: fileName, ext: "" };
+    return { base: fileName.slice(0, dot), ext: fileName.slice(dot) };
+  }
+
+  function looksMessy(base) {
+    const clean = base.replace(/\s*\(\d+\)$/, ""); // "name (2)" counts as "name"
+    if (/^(download|file|document|untitled|image|img|photo|pic|scan|export|attachment|unnamed|unknown|video|audio|screenshot|dl|output|temp|tmp)[\s_\-.\d]*$/i.test(clean)) {
+      return true;
+    }
+    const digits = (clean.match(/\d/g) || []).length;
+    if (digits >= 5 || digits / Math.max(clean.length, 1) > 0.35) return true;
+    // a long run of letters+digits with no separators: an id or hash
+    if (/[a-z0-9]{16,}/i.test(clean) && /\d/.test(clean)) return true;
+    const words = clean.split(/[\s_\-.+]+/).filter(w => /^[a-z]{3,}$/i.test(w));
+    return words.length < 2 && clean.length < 12 ? !/^[a-z]{4,}$/i.test(clean) : words.length == 0;
+  }
+
+  // ---------- Where it came from ----------
+
+  function pageTitleFor(download) {
+    try {
+      const bc = download.source.browsingContextId && BrowsingContext.get(download.source.browsingContextId);
+      const browser = bc?.top?.embedderElement;
+      const tab = browser?.ownerGlobal?.gBrowser?.getTabForBrowser(browser);
+      if (tab?.label) return tab.label;
+    } catch (e) {}
+    // Otherwise a tab showing the page it came from, or the file itself (a PDF open in
+    // Firefox's viewer and saved from there)
+    const urls = [download.source.referrerInfo?.originalReferrer?.spec, download.source.url].filter(Boolean);
+    for (const url of urls) {
+      for (const win of Services.wm.getEnumerator("navigator:browser")) {
+        const tab = win.gBrowser?.tabs.find(t => t.linkedBrowser.currentURI?.spec == url);
+        if (tab?.label && !/^(new tab|loading)/i.test(tab.label)) return tab.label;
+      }
+    }
+    return "";
+  }
+
+  // ---------- Reading inside PDFs ----------
+  // Firefox's own PDF reader (pdf.js) gives the document's title and the text of its
+  // first page; the largest text there is usually the real title.
+
+  let pdfjs;
+  async function readPdf(path) {
+    try {
+      pdfjs ??= ChromeUtils.importESModule("resource://pdf.js/build/pdf.mjs", { global: "current" });
+      pdfjs.GlobalWorkerOptions.workerSrc = "resource://pdf.js/build/pdf.worker.mjs";
+      const data = await IOUtils.read(path, { maxBytes: 50 * 1024 * 1024 });
+      const task = pdfjs.getDocument({ data, isEvalSupported: false });
+      const doc = await task.promise;
+      try {
+        const meta = await doc.getMetadata().catch(() => null);
+        const page = await doc.getPage(1);
+        const items = (await page.getTextContent()).items.filter(i => i.str?.trim());
+        const biggest = Math.max(0, ...items.map(i => i.height || 0));
+        const heading = items
+          .filter(i => i.height >= biggest * 0.9)
+          .map(i => i.str.trim())
+          .join(" ")
+          .slice(0, 120);
+        const text = items.map(i => i.str).join(" ").replace(/\s+/g, " ").slice(0, 400);
+        return { metaTitle: (meta?.info?.Title || "").trim(), heading, text };
+      } finally {
+        try { await task.destroy(); } catch (e) {}
+      }
+    } catch (e) {
+      console.warn("[AI download names] couldn't read the PDF:", e);
+      return null;
+    }
+  }
+
+  // A title that is really just a file name or code says nothing
+  const meaningful = s => !!s && /[a-z]{3,}/i.test(s) && !/\.(pdf|docx?|html?)$/i.test(s.trim()) && !looksMessy(s);
+
+  // ---------- The local model ----------
+
+  let queue = Promise.resolve(); // one at a time: the model handles one request
+
+  async function suggestName({ fileName, ext, site, title, text: contents }) {
+    const system =
+      "You give downloaded files short, clear names. Reply with only the new file name: " +
+      "2 to 6 plain words separated by spaces, based on the title and the start of the file. " +
+      "No file extension, no quotes, no explanation.";
+    const user =
+      `Original file name: ${fileName}\n` +
+      `File type: ${ext.replace(".", "").toUpperCase() || "unknown"}\n` +
+      (site ? `Downloaded from: ${site}\n` : "") +
+      (title ? `Title: ${title}\n` : "") +
+      (contents ? `Start of the file: ${contents}\n` : "") +
+      "New file name:";
+
+    // Give up after a while so the page title is used instead (the model can hang when
+    // AI is turned off or the engine is stuck). While the model is still downloading the
+    // first time, each bit of progress gives it more time.
+    const abort = new AbortController();
+    let timer;
+    const giveUpIn = ms => {
+      clearTimeout(timer);
+      timer = setTimeout(() => abort.abort(new Error("the local model took too long")), ms);
+    };
+    giveUpIn(AI_TIMEOUT_MS);
+    const timedOut = new Promise((_, reject) =>
+      abort.signal.addEventListener("abort", () => reject(abort.signal.reason), { once: true })
+    );
+
+    let engine;
+    try {
+      return await Promise.race([timedOut, run()]);
+    } finally {
+      clearTimeout(timer);
+      try { await engine?.terminate?.(); } catch (e) {}
+    }
+
+    async function run() {
+      engine = await createEngine({
+        backend: "llama.cpp",
+        engineId: "link-preview",
+        featureId: "link-preview",
+        modelFile: "smollm2-360m-instruct-q8_0.gguf",
+        modelHubRootUrl: "https://model-hub.mozilla.org",
+        modelId: "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+        modelRevision: "main",
+        numContext: 1024,
+        taskName: "llama-text-generation",
+        useMlock: false,
+        useMmap: false,
+      }, data => {
+        if (data?.type == "download") giveUpIn(AI_TIMEOUT_MS); // still downloading: keep waiting
+      }, abort.signal);
+      let text = "";
+      for await (const chunk of engine.runWithGenerator({
+        nPredict: 24,
+        prompt: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      })) {
+        text += chunk.text || "";
+      }
+      return text;
+    }
+  }
+
+  function tidy(text, ext) {
+    let name = (text || "").split("\n").map(l => l.trim()).find(Boolean) || "";
+    name = name
+      .replace(/^(new )?file ?name\s*[:\-]\s*/i, "")
+      .replace(/[*_`"'“”‘’]/g, "")
+      .replace(BAD_CHARS, " ");
+    if (ext && name.toLowerCase().endsWith(ext.toLowerCase())) name = name.slice(0, -ext.length);
+    name = name.replace(/\.+$/, "").replace(/\s+/g, " ").trim();
+    if (name.length > MAX_NAME) name = name.slice(0, MAX_NAME).replace(/\s+\S*$/, "").trim();
+    return name.length >= 3 && /[a-z]/i.test(name) ? name : "";
+  }
+
+  // ---------- Renaming the file ----------
+
+  async function freePath(dir, base, ext) {
+    let path = PathUtils.join(dir, base + ext);
+    for (let n = 2; await IOUtils.exists(path); n++) {
+      path = PathUtils.join(dir, `${base} (${n})${ext}`);
+    }
+    return path;
+  }
+
+  async function renameTo(download, base, keepExt = true) {
+    const oldPath = download.target.path;
+    const { ext } = splitName(PathUtils.filename(oldPath));
+    const parts = keepExt ? { base, ext } : splitName(base);
+    const newPath = await freePath(PathUtils.parent(oldPath), parts.base, parts.ext);
+    await IOUtils.move(oldPath, newPath, { noOverwrite: true });
+    download.target.path = newPath;
+    download._notifyChange?.(); // updates the downloads panel and saves the list
+    return newPath;
+  }
+
+  async function aiRename(download) {
+    const oldPath = download.target.path;
+    const fileName = PathUtils.filename(oldPath);
+    const { base, ext } = splitName(fileName);
+    const mode = Services.prefs.getStringPref(PREF, "messy");
+    const log = msg => console.log(`[AI download names] "${fileName}": ${msg}`);
+    if (mode == "off") return log("skipped, the setting is off");
+    if (mode != "all" && !looksMessy(base)) return log("skipped, the name already looks clear");
+
+    // The best title available: the page's, or for a PDF its own title or the biggest
+    // text on its first page
+    let title = pageTitleFor(download);
+    if (!meaningful(title)) title = "";
+    let contents = "";
+    if (ext.toLowerCase() == ".pdf") {
+      const pdf = await readPdf(oldPath);
+      if (pdf) {
+        contents = pdf.text;
+        if (!title) title = meaningful(pdf.metaTitle) ? pdf.metaTitle : meaningful(pdf.heading) ? pdf.heading : "";
+      }
+    }
+    log(`asking the local AI (title "${title}")`);
+    let text = "";
+    try {
+      text = await suggestName({
+        fileName,
+        ext,
+        site: siteOf(download.source.referrerInfo?.originalReferrer?.spec || download.source.url),
+        title,
+        text: contents,
+      });
+    } catch (e) {
+      // The model couldn't run (not downloaded, AI turned off in Settings, ...):
+      // the page title below is used instead
+      log(`the local AI didn't answer (${e?.message || e}), using the page title`);
+    }
+    let name = tidy(text, ext);
+    // The model is small and sometimes makes things up. Only keep its name if it
+    // shares a word with what it was given; words run together ("sunsetoverlake...")
+    // or nothing usable also fall back to the page title.
+    const words = s => new Set((s.toLowerCase().match(/[a-z0-9]{3,}/g) || []));
+    const known = words(`${title} ${fileName} ${contents}`);
+    const related = [...words(name)].some(w => known.has(w));
+    if (!name || !related || (!/\s/.test(name) && name.length > 14)) name = tidy(title, ext);
+    log(`title "${title}", AI suggested "${(text || "").trim()}", using "${name}"`);
+    if (!name || name.toLowerCase() == base.toLowerCase()) return log("no usable name, left as it is");
+    if (!(await IOUtils.exists(oldPath)) || download.target.path != oldPath) return log("the file was moved or deleted meanwhile");
+
+    download._diaOriginalName = fileName;
+    const newPath = await renameTo(download, name);
+    console.log(`[AI download names] "${fileName}" -> "${PathUtils.filename(newPath)}"`);
+  }
+
+  // ---------- Watching downloads ----------
+
+  const view = {
+    onDownloadChanged(download) {
+      if (!download.succeeded || download._diaRenameClaimed) return;
+      download._diaRenameClaimed = true; // the first window to see it handles it
+      if (!download.target?.path) return;
+      queue = queue
+        .then(() => aiRename(download))
+        .catch(e => console.error("[AI download names] couldn't rename:", e));
+    },
+  };
+
+  let list;
+  Downloads.getList(Downloads.ALL).then(l => {
+    list = l;
+    // Mark downloads already finished before this window opened, so they're left alone
+    l.getAll().then(all => {
+      for (const d of all) if (d.succeeded) d._diaRenameClaimed = true;
+      l.addView(view);
+    });
+  });
+  onClose(() => list?.removeView(view));
+
+  // ---------- Right-click menu in the downloads panel ----------
+
+  function selectedDownload() {
+    const item = document.getElementById("downloadsListBox")?.selectedItem;
+    return item?._shell?.download || null;
+  }
+
+  async function promptRename(download) {
+    const current = PathUtils.filename(download.target.path);
+    const input = { value: current };
+    if (!Services.prompt.prompt(window, "Rename download", "New name:", input, null, {})) return;
+    let name = input.value.replace(BAD_CHARS, " ").replace(/\s+/g, " ").trim();
+    if (!name || name == current) return;
+    // no extension typed: keep the old one
+    const typedExt = splitName(name).ext;
+    try {
+      await renameTo(download, name, !typedExt);
+    } catch (e) {
+      console.error("[AI download names] rename failed:", e);
+      Services.prompt.alert(window, "Rename download", "Couldn't rename the file: " + e.message);
+    }
+  }
+
+  async function undoAiName(download) {
+    const original = download._diaOriginalName;
+    if (!original) return;
+    try {
+      await renameTo(download, original, false);
+      delete download._diaOriginalName;
+    } catch (e) {
+      console.error("[AI download names] undo failed:", e);
+    }
+  }
+
+  function addMenuItems() {
+    const menu = document.getElementById("downloadsContextMenu");
+    if (!menu || menu.querySelector("#dia-download-rename")) return;
+    const anchor = menu.querySelector(".downloadCommandsSeparator");
+
+    const withSelected = run => () => {
+      const download = selectedDownload();
+      if (download) run(download);
+    };
+    const rename = xul("menuitem", {
+      id: "dia-download-rename",
+      label: "Rename…",
+      accesskey: "n",
+      oncommand: withSelected(promptRename),
+    });
+    const undo = xul("menuitem", {
+      id: "dia-download-undo-ai",
+      label: "Undo AI name",
+      oncommand: withSelected(undoAiName),
+    });
+    menu.insertBefore(rename, anchor);
+    menu.insertBefore(undo, anchor);
+
+    menu.addEventListener("popupshowing", e => {
+      if (e.target != menu) return;
+      const d = selectedDownload();
+      const ok = !!(d?.succeeded && d.target?.exists !== false);
+      rename.hidden = !ok;
+      undo.hidden = !(ok && d._diaOriginalName);
+      if (!undo.hidden) undo.setAttribute("label", `Undo AI name (${d._diaOriginalName})`);
+    });
+  }
+
+  // The downloads panel is built the first time it opens
+  addMenuItems();
+  document.getElementById("downloads-button")?.addEventListener("command", () => setTimeout(addMenuItems, 0));
+  window.addEventListener("popupshowing", e => {
+    if (e.target.id == "downloadsContextMenu" || e.target.id == "downloadsPanel") addMenuItems();
+  }, true);
+})();

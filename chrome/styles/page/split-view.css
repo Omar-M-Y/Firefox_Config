@@ -1,0 +1,252 @@
+/* ==================== Split view ====================
+   Each side is its own card with a toolbar on top: back, forward, reload, the address, and
+   swap / open as its own tab / close (JS/split_toolbars.uc.js). The side you're on has a faint
+   outline and a brighter toolbar. (Its tabs: tabs/split-tabs.css) */
+
+/* ---------- The main toolbar row, tucked away while split ----------
+   Hidden without removing it, so the command bar (which floats on its own) still
+   opens from it. */
+:root[dia-split] #nav-bar
+{
+    min-height: 0 !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    padding-block: 0 !important;
+    margin-block: 0 !important;
+    border: none !important;
+    overflow: visible !important;
+    visibility: hidden !important;
+
+    #urlbar[commandbar]
+    {
+        visibility: visible !important;
+    }
+}
+
+/* ---------- Each side: a card with its toolbar on top ---------- */
+#tabbrowser-tabpanels[splitview] > .split-view-panel.split-view-panel-active
+{
+    position: relative;
+    border-radius: var(--dia-radius) !important;
+    overflow: clip !important;
+    /* the colour of its own page (JS/split_toolbars.uc.js), until that's known the
+       toolbar colour */
+    background-color: var(--dia-pane-bg, var(--toolbar-background-color)) !important;
+    transition: background-color var(--dur-panel) var(--ease-micro) !important;
+
+    > .browserContainer
+    {
+        margin-top: var(--dia-pane-bar-height) !important;
+        border-radius: 0 0 var(--dia-radius) var(--dia-radius) !important;
+        border-color: transparent !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    /* Firefox's address strip at the bottom of the other side: the toolbar shows it */
+    address-footer
+    {
+        display: none !important;
+    }
+}
+
+/* The side you're on: a faint outline in the toolbar's text colour, instead of
+   Firefox's bright accent ring */
+#tabbrowser-tabpanels[splitview] > .split-view-panel.deck-selected::after
+{
+    outline: 1.5px solid color-mix(in srgb, currentColor 22%, transparent) !important;
+    border-radius: var(--dia-radius) !important;
+}
+
+/* ---------- The toolbar ---------- */
+.dia-pane-bar
+{
+    display: none;
+
+    #tabbrowser-tabpanels[splitview] > .split-view-panel.split-view-panel-active > &
+    {
+        display: flex;
+    }
+
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: var(--dia-pane-bar-height);
+    align-items: center;
+    gap: 6px;
+    padding-inline: 6px;
+    color: var(--dia-pane-fg, currentColor);
+    font: menu;
+    font-size: var(--dia-text-title);
+    cursor: default;
+
+    /* the other side: quieter */
+    &:not([selected]) > :is(.dia-pane-nav, .dia-pane-address, .dia-pane-close)
+    {
+        opacity: 0.6;
+        transition: opacity var(--dur-micro) var(--ease-micro);
+    }
+
+    &:not([selected]):hover > :not(.dia-pane-actions)
+    {
+        opacity: 1;
+    }
+}
+
+.dia-pane-nav
+{
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.dia-pane-address
+{
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    padding-inline: 8px;
+    border-radius: var(--dia-radius);
+    white-space: nowrap;
+    overflow: hidden;
+    transition: background-color var(--dur-micro) var(--ease-micro);
+    container-type: inline-size; /* lets the site's name find the middle */
+
+    &:hover
+    {
+        background-color: var(--dia-fill-hover);
+    }
+}
+
+/* At rest only the site's name, in the middle; hovering glides it to the left and brings
+   in the page's title: "site / title" (like the address bar: toolbar/address-bar-name.css) */
+.dia-pane-host
+{
+    flex-shrink: 0;
+    translate: max(0px, 50cqi - 50%) 0;
+    transition: translate var(--dur-panel) var(--spring-settle);
+
+    .dia-pane-address:hover > &
+    {
+        translate: 0 0;
+    }
+}
+
+.dia-pane-title
+{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    transition: opacity var(--dur-micro) var(--ease-micro);
+
+    &::before
+    {
+        content: "/";
+        margin-inline: 6px;
+        opacity: 0.7;
+    }
+
+    .dia-pane-address:hover > &
+    {
+        opacity: 0.55;
+        transition-delay: calc(var(--dur-micro) * 0.7);
+    }
+
+    /* a page without a site: just its title */
+    .dia-pane-host:empty + &
+    {
+        opacity: 1;
+
+        &::before
+        {
+            content: none;
+        }
+    }
+}
+
+.dia-pane-actions
+{
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity var(--dur-micro) var(--ease-micro);
+
+    .dia-pane-bar:hover > &
+    {
+        opacity: 1 !important;
+    }
+}
+
+.dia-pane-button
+{
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    flex-shrink: 0;
+    border: none;
+    border-radius: var(--dia-radius);
+    color: inherit;
+    background: center / 16px no-repeat var(--dia-pane-icon);
+    -moz-context-properties: fill, stroke;
+    fill: currentColor;
+    stroke: currentColor;
+    opacity: 0.85;
+    transition: background-color var(--dur-micro) var(--ease-micro), opacity var(--dur-micro) var(--ease-micro), scale var(--dur-micro) var(--ease-micro);
+
+    &:hover:not(:disabled)
+    {
+        opacity: 1;
+        background-color: var(--dia-fill-hover);
+    }
+
+    &:active:not(:disabled)
+    {
+        scale: 0.92;
+    }
+
+    &:disabled
+    {
+        opacity: 0.3;
+    }
+
+    &.dia-pane-back    { --dia-pane-icon: url("../icons/arrow-left.svg"); }
+    &.dia-pane-forward { --dia-pane-icon: url("../icons/arrow-right.svg"); }
+    &.dia-pane-reload  { --dia-pane-icon: url("../icons/rotate-cw.svg"); }
+    &.dia-pane-swap    { --dia-pane-icon: url("chrome://global/skin/icons/swap-horizontal-20.svg"); background-size: 14px; }
+    &.dia-pane-unsplit { --dia-pane-icon: url("../icons/square-arrow-out-up-right.svg"); background-size: 14px; }
+    &.dia-pane-close   { --dia-pane-icon: url("../icons/x.svg"); }
+
+    /* loading: reload becomes stop */
+    .dia-pane-bar[busy] &.dia-pane-reload
+    {
+        --dia-pane-icon: url("../icons/x.svg");
+    }
+
+    /* on a layer of its own, so the arrow can spin without its button (toolbar/buttons.css) */
+    &.dia-pane-reload
+    {
+        background-image: none;
+
+        &::before
+        {
+            content: "";
+            display: block;
+            width: 16px;
+            height: 16px;
+            margin: auto;
+            background: center / contain no-repeat var(--dia-pane-icon);
+            -moz-context-properties: fill, stroke;
+        }
+    }
+
+    &.dia-pane-close:hover
+    {
+        background-color: #ff5f57;
+        fill: white;
+        stroke: white;
+    }
+}

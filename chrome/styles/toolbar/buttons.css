@@ -1,0 +1,83 @@
+/* ==================== Toolbar buttons ====================
+   Thin outline icons from Lucide (lucide.dev) instead of Firefox's own.
+
+   To swap one: put another Lucide SVG in styles/icons/, change stroke="currentColor" in it to
+   stroke="context-fill" (so it follows the toolbar's text colour) and stroke-width="2" to
+   1.75, then point the button's line below at it.
+   To get Firefox's own icon back for one button, delete its line. */
+
+#back-button                { list-style-image: url("../icons/arrow-left.svg") !important; }
+#forward-button             { list-style-image: url("../icons/arrow-right.svg") !important; }
+#reload-button              { list-style-image: url("../icons/rotate-cw.svg") !important; }
+#stop-button                { list-style-image: url("../icons/x.svg") !important; }
+#home-button                { list-style-image: url("../icons/house.svg") !important; }
+#unified-extensions-button  { list-style-image: url("../icons/puzzle.svg") !important; }
+#sidebar-button             { list-style-image: url("../icons/panel-left.svg") !important; }
+
+:is(#tabs-newtab-button, #new-tab-button, #vertical-tabs-newtab-button)
+{
+    list-style-image: url("../icons/plus.svg") !important;
+}
+
+/* Main menu: only when there's no update/alert badge, so Firefox's badged icon
+   still shows when it has something to tell you. */
+#PanelUI-menu-button:not([badge-status])
+{
+    list-style-image: url("../icons/menu.svg") !important;
+}
+
+/* ---------- Size ----------
+   --dia-icon-size in settings.css. What an icon loses goes into the space around it, so the
+   buttons themselves stay as big. */
+:is(#back-button, #forward-button, #reload-button, #stop-button, #home-button,
+    #sidebar-button, #tabs-newtab-button, #new-tab-button,
+    #vertical-tabs-newtab-button) > .toolbarbutton-icon
+{
+    padding: calc(var(--toolbarbutton-padding-inner) + (16px - var(--dia-icon-size)) / 2) !important;
+}
+
+/* These two can show a badge, and draw their icon in a box of its own: adding space inside it
+   would squeeze the icon to nothing, so here it goes outside */
+:is(#unified-extensions-button, #PanelUI-menu-button) > .toolbarbutton-badge-stack > .toolbarbutton-icon
+{
+    padding: 0 !important;
+    width: var(--dia-icon-size) !important;
+    height: var(--dia-icon-size) !important;
+    margin: calc((16px - var(--dia-icon-size)) / 2) !important;
+}
+
+/* ---------- Pressing: they give a little ---------- */
+.toolbarbutton-1 > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack)
+{
+    transition: scale var(--dur-micro) var(--ease-micro);
+}
+
+.toolbarbutton-1:not([disabled]):active > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack)
+{
+    scale: 0.9;
+}
+
+/* ---------- Reload and stop ----------
+   While a page loads, reload makes way for stop; when it's done, the arrow spins back into
+   place. (Also in the toolbars of a split view.) */
+#reload-button > .toolbarbutton-icon,
+.dia-pane-bar:not([busy]) .dia-pane-reload::before
+{
+    animation: dia-reload-in var(--dur-panel) var(--ease-micro);
+}
+
+#stop-button > .toolbarbutton-icon,
+.dia-pane-bar[busy] .dia-pane-reload::before
+{
+    animation: dia-stop-in var(--dur-micro) var(--ease-micro);
+}
+
+@keyframes dia-reload-in
+{
+    from { rotate: -180deg; scale: 0.8; opacity: 0; }
+}
+
+@keyframes dia-stop-in
+{
+    from { scale: 0.7; opacity: 0; }
+}

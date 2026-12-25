@@ -1,0 +1,41 @@
+/* ==================== Tab counter ====================
+   Firefox's "List all tabs" button, showing the number of open tabs instead of its icon.
+   In Customize Toolbar it has to stay after the tabs, or it shows 0: it only counts what
+   comes before it. Where you see it is decided by the "order" lines below.
+   (JS/tabs_counter.uc.js puts the button back if it goes missing.) */
+#tabbrowser-tabs
+{
+    counter-reset: TabCounter;
+}
+
+.tabbrowser-tab[fadein] /* not one that is closing */
+{
+    counter-increment: TabCounter;
+}
+
+#tabbrowser-tabs ~ #alltabs-button > .toolbarbutton-badge-stack > .toolbarbutton-icon
+{
+    opacity: 0 !important;
+}
+
+#tabbrowser-tabs ~ #alltabs-button::after
+{
+    content: counter(TabCounter);
+    position: absolute;
+}
+
+#TabsToolbar-customization-target > #alltabs-button
+{
+    order: -1 !important;
+    padding-inline-start: var(--toolbar-padding-inline) !important;
+    padding-inline-end: 0px !important;
+}
+
+/* The spaces have the left end (JS/tabs_spaces.uc.js): the counter goes to the other one,
+   beside the window buttons */
+:root[dia-spaces-place="left"]:not([littlefox]) #TabsToolbar-customization-target > #alltabs-button
+{
+    order: 99 !important;
+    margin-inline-start: auto !important;
+    padding-inline: 0 4px !important;
+}

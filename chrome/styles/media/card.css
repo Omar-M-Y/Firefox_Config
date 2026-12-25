@@ -1,0 +1,216 @@
+/* ==================== The big player ====================
+   Opens under the small one when you hover over it. It's dark whatever the toolbar's colour,
+   and tinted by the artwork: the script gives its two strongest hues (--hue, --hue2) and how
+   colourful it is (--colour, 0 to 1). */
+.dia-media-list
+{
+    --tint: oklch(0.2 calc(0.045 * var(--colour, 0)) var(--hue, 0));
+    --accent: oklch(0.84 calc(0.13 * var(--colour, 0)) var(--hue, 0));
+    --accent2: oklch(0.74 calc(0.16 * var(--colour, 0)) var(--hue2, 0));
+
+    position: fixed;
+    z-index: 2147483000;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-sizing: border-box;
+    width: var(--dia-media-card-width);
+    border-radius: var(--dia-radius);
+    color: rgb(255 255 255);
+    background-color: color-mix(in srgb, var(--tint) 94%, transparent);
+    /* a glow of the second colour in the bottom corner */
+    background-image: radial-gradient(circle at 100% 100%, color-mix(in srgb, var(--accent2) 16%, transparent), transparent 60%);
+    backdrop-filter: var(--dia-glass-filter);
+    box-shadow: var(--dia-shadow-card);
+
+    /* closed */
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    translate: 0 -6px;
+    scale: 0.96;
+    transform-origin: var(--dia-media-from, 50%) 0; /* the small player's middle, set by the script */
+    transition: opacity var(--dur-ui) var(--ease-micro), translate var(--dur-ui) var(--ease-micro),
+                scale var(--dur-ui) var(--ease-micro), visibility 0s linear var(--dur-ui),
+                background-color var(--dur-panel) var(--ease-micro);
+
+    &[open]
+    {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        translate: 0 0;
+        scale: 1;
+        transition: opacity var(--dur-micro) var(--ease-micro), translate var(--dur-ui) var(--spring-settle),
+                    scale var(--dur-ui) var(--spring-settle), visibility 0s,
+                    background-color var(--dur-panel) var(--ease-micro);
+    }
+
+    /* Joins it to the small player, so moving the mouse down across the gap doesn't close
+       it. Only as wide as the small player, so it covers nothing else. */
+    &::before
+    {
+        content: "";
+        position: absolute;
+        bottom: 100%;
+        left: var(--dia-media-bridge-left, 0);
+        width: var(--dia-media-bridge-width, 100%);
+        height: 9px;
+    }
+
+    /* one thin edge round the whole thing */
+    &::after
+    {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border: 1px solid rgb(255 255 255 / 0.12);
+        border-radius: inherit;
+        pointer-events: none;
+    }
+}
+
+/* The little arrow pointing at the small player */
+.dia-media-arrow
+{
+    position: absolute;
+    bottom: calc(100% - 1px);
+    left: calc(var(--dia-media-from, 50%) - 8px);
+    z-index: 2;
+    width: 16px;
+    height: 7px;
+    background-color: color-mix(in srgb, var(--tint), white 8%);
+    clip-path: polygon(0 100%, 42% 12%, 50% 0, 58% 12%, 100% 100%);
+    pointer-events: none;
+}
+
+.dia-media-card
+{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    box-sizing: border-box;
+    padding: 0 14px 8px;
+    border-radius: inherit;
+    isolation: isolate;
+    overflow: clip;
+}
+
+/* the list of other tabs carries on below it */
+.dia-media-card:has(+ .dia-media-others:not([hidden]))
+{
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+}
+
+/* The artwork (or a picture of the page) is part of the card: it fills the top right and
+   melts into the card's colour to the left and below. Click it to go to the tab. */
+.dia-media-card-artbox
+{
+    position: absolute;
+    inset: 0 0 auto auto;
+    z-index: -1;
+    width: 88%;
+    height: 146px;
+    overflow: clip;
+    cursor: pointer;
+    mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.55) 35%, black 65%),
+                linear-gradient(to top, transparent 12%, rgb(0 0 0 / 0.3) 42%, black 82%);
+    mask-composite: intersect;
+}
+
+.dia-media-card-art
+{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale var(--dur-panel) var(--ease-micro);
+
+    .dia-media-card-artbox:hover &
+    {
+        scale: 1.03;
+    }
+
+    /* only the site icon: small, at the right */
+    .dia-media-card[art="icon"] &
+    {
+        inset: 40px 26px auto auto;
+        width: 48px;
+        height: 48px;
+        object-fit: contain;
+        -moz-context-properties: fill;
+        fill: currentColor;
+    }
+}
+
+/* "Now playing" and the site */
+.dia-media-head
+{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 24px;
+    margin-top: 10px;
+    pointer-events: none; /* clicks go to the artwork */
+}
+
+.dia-media-state
+{
+    flex: none;
+    font-size: var(--dia-text-small);
+    font-weight: 650;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.75);
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.6);
+}
+
+.dia-media-site
+{
+    min-width: 0;
+    padding: 3px 9px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    border-radius: var(--dia-radius);
+    font-size: var(--dia-text-small);
+    background-color: rgb(16 16 20 / 0.68);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+
+    &:empty
+    {
+        display: none;
+    }
+}
+
+.dia-media-card-title,
+.dia-media-card-artist
+{
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.55);
+    pointer-events: none; /* clicks go to the artwork */
+}
+
+.dia-media-card-title
+{
+    margin-top: 48px;
+    font-size: var(--dia-text-heading);
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+
+.dia-media-card-artist
+{
+    margin-top: 1px;
+    font-size: var(--dia-text-normal);
+    line-height: 1.3;
+    color: color-mix(in srgb, var(--accent), white 25%);
+}

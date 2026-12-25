@@ -1,0 +1,100 @@
+/* ==================== Hamburger menu ====================
+   The menu at the end of the toolbar and its sub-pages (History, Bookmarks, Help ...) in the
+   command bar's style: an icon per item, rounded rows, shortcuts in small pills. */
+#appMenu-popup,
+#customizationui-widget-panel
+{
+    --panel-menuitem-border-radius: var(--dia-radius) !important;
+    --panel-separator-color: var(--dia-line) !important;
+
+    /* The purple-orange line under the account */
+    toolbarseparator.proton-zap::before
+    {
+        border-image: none !important;
+    }
+
+    .subviewbutton:not([disabled], .panel-banner-item, .subviewbutton-back):hover,
+    .subviewbutton:not([disabled], .panel-banner-item, .subviewbutton-back):focus-visible
+    {
+        color: inherit !important;
+        background-color: var(--dia-fill-hover) !important;
+        outline: none !important;
+    }
+
+    .subviewbutton:not([disabled], .panel-banner-item):hover:active
+    {
+        background-color: var(--dia-fill-press) !important;
+    }
+
+    /* Not the zoom row (only its buttons can be clicked), and for the account only the
+       button inside its row */
+    #appMenu-zoom-controls.subviewbutton:is(:hover, :focus-visible, :hover:active),
+    #appMenu-zoom-controls > .subviewbutton:is(:hover, :focus-visible, :hover:active),
+    #appMenu-fxa-status2.subviewbutton:is(:hover, :focus-visible, :hover:active)
+    {
+        background-color: transparent !important;
+    }
+
+    /* Keyboard shortcuts, like the command bar's */
+    .subviewbutton[shortcut]::after
+    {
+        padding: 1px 7px;
+        border-radius: var(--dia-radius);
+        font-size: var(--dia-text-small);
+        color: inherit !important;
+        opacity: 0.7;
+        background-color: var(--dia-fill-rest);
+    }
+
+    .subviewbutton-nav::after
+    {
+        opacity: 0.8;
+    }
+
+    .panel-header > h1
+    {
+        font-size: var(--dia-text-title) !important;
+        font-weight: 600 !important;
+    }
+}
+
+/* ---------- Icons ----------
+   To change one, change its line at the end. An item without a line keeps the space empty, so
+   the names stay in line. */
+#appMenu-mainView .panel-subview-body > .subviewbutton:not(.panel-banner-item, .profile-item, #appMenu-fxa-status2)::before,
+#appMenu-fxa-status2[fxastatus="signedin"] > #appMenu-fxa-label2::before
+{
+    content: "";
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-inline-end: 10px;
+    align-self: center;
+    background: var(--dia-menu-icon, none) center / contain no-repeat;
+    -moz-context-properties: fill, fill-opacity, stroke;
+    fill: currentColor;
+    stroke: transparent; /* some of Firefox's icons fill their inside with this */
+    opacity: 0.85;
+}
+
+#appMenu-fxa-label2 { --dia-menu-icon: url("../icons/circle-user.svg"); }
+#appMenu-create-profile-button { --dia-menu-icon: url("../icons/user-plus.svg"); }
+#appMenu-new-tab-button2 { --dia-menu-icon: url("../icons/plus.svg"); }
+#appMenu-new-window-button2 { --dia-menu-icon: url("chrome://browser/skin/window.svg"); }
+#appMenu-new-private-window-button2 { --dia-menu-icon: url("chrome://browser/skin/privateBrowsing.svg"); }
+#appMenu-history-button { --dia-menu-icon: url("chrome://browser/skin/history.svg"); }
+#appMenu-bookmarks-button { --dia-menu-icon: url("chrome://browser/skin/bookmark-hollow.svg"); }
+#appMenu-tab-groups-button { --dia-menu-icon: url("chrome://browser/skin/tabbrowser/tab-groups.svg"); }
+#appMenu-downloads-button { --dia-menu-icon: url("chrome://browser/skin/downloads/downloads.svg"); }
+#appMenu-passwords-button { --dia-menu-icon: url("chrome://browser/skin/login.svg"); }
+#appMenu-extensions-themes-button,
+#appMenu-unified-extensions-button { --dia-menu-icon: url("chrome://mozapps/skin/extensions/extension.svg"); }
+#appMenu-print-button2 { --dia-menu-icon: url("../icons/printer.svg"); }
+#appMenu-save-file-button2 { --dia-menu-icon: url("chrome://browser/skin/save.svg"); }
+#appMenu-translate-button { --dia-menu-icon: url("chrome://browser/skin/translations.svg"); }
+#appMenu-find-button2 { --dia-menu-icon: url("chrome://global/skin/icons/search-glass.svg"); }
+#appMenu-zoom-controls { --dia-menu-icon: url("../icons/zoom-in.svg"); }
+#appMenu-settings-button { --dia-menu-icon: url("chrome://global/skin/icons/settings.svg"); }
+#appMenu-more-button2 { --dia-menu-icon: url("chrome://global/skin/icons/developer.svg"); }
+#appMenu-help-button2 { --dia-menu-icon: url("chrome://global/skin/icons/help.svg"); }
+#appMenu-quit-button2 { --dia-menu-icon: url("../icons/log-out.svg"); }

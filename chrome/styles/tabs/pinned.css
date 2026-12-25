@@ -1,0 +1,26 @@
+/* ==================== Pinned tabs ====================
+   Floating rounded squares, not attached to the toolbar. The selected one gets the toolbar's
+   colour and a soft shadow. */
+#pinned-tabs-container:not(:empty)
+{
+    margin-inline-end: 4px !important;
+}
+
+.tabbrowser-tab[pinned]
+{
+    padding-inline: 2px !important;
+
+    .tab-background
+    {
+        clip-path: none !important;
+        margin-inline: 0px !important;
+        margin-block: 5px !important;
+        border-radius: var(--dia-radius) !important;
+    }
+
+    &[visuallyselected] .tab-background
+    {
+        box-shadow: 0 1px 3px rgb(0 0 0 / 0.25),
+                    0 0 0 1px color-mix(in srgb, currentColor 10%, transparent) !important;
+    }
+}

@@ -1,0 +1,90 @@
+/* ==================== Commands ====================
+   A command's row: icon, name, what it does, and its shortcut at the right. A space has a dot
+   in its colour as icon. (JS/commandbar_commands.uc.js) */
+.urlbarView-row[dynamicType="diaCommand"]
+{
+    .urlbarView-dynamic-diaCommand-content
+    {
+        display: flex !important;
+        flex: 1 1 auto !important;
+        width: 100%;
+        max-width: none !important;
+        min-width: 0;
+        align-items: center;
+    }
+
+    .urlbarView-dynamic-diaCommand-title
+    {
+        flex-shrink: 0;
+        font-weight: 600;
+    }
+
+    .urlbarView-dynamic-diaCommand-hint
+    {
+        margin-inline-start: 10px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        opacity: 0.6;
+    }
+
+    .urlbarView-dynamic-diaCommand-shortcut
+    {
+        margin-inline-start: auto;
+        padding: 2px 8px;
+        border-radius: var(--dia-radius);
+        flex-shrink: 0;
+        font-size: var(--dia-text-small);
+        opacity: 0.75;
+        background-color: var(--dia-fill-rest);
+
+        &:empty { display: none; }
+    }
+
+    .urlbarView-favicon
+    {
+        -moz-context-properties: fill, fill-opacity, stroke !important;
+        fill: currentColor !important;
+        stroke: currentColor !important;
+        align-self: center !important;
+        margin-block: 0 !important;
+
+        /* a space: a dot instead of the picture (the colours: base/colours.css) */
+        &[data-color]
+        {
+            content: linear-gradient(transparent, transparent);
+            box-sizing: border-box;
+            border: 3px solid transparent;
+            border-radius: 50% !important;
+            background: var(--space-color) padding-box !important;
+        }
+    }
+}
+
+/* In the Actions list: small pills with just the name, like Firefox's own actions there */
+.urlbarView-results[actionmode] > .urlbarView-row[dynamicType="diaCommand"]
+{
+    margin: 2px var(--space-large) 3px 2px !important;
+    background: none !important;
+
+    > .urlbarView-row-inner
+    {
+        min-height: 0 !important;
+        padding: 0.4em 0.6em !important;
+        border-radius: var(--urlbar-border-radius);
+        font-size: smaller;
+        background-color: var(--urlbarview-action-button-background-color);
+
+        &:hover { background-color: var(--urlbarview-action-button-background-color-hover); }
+        &[selected] { outline: var(--focus-outline); }
+    }
+
+    .urlbarView-favicon
+    {
+        width: 16px !important;
+        height: 16px !important;
+        margin-inline: 0 8px !important;
+    }
+
+    .urlbarView-dynamic-diaCommand-hint,
+    .urlbarView-dynamic-diaCommand-shortcut { display: none; }
+}

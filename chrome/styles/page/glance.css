@@ -1,0 +1,125 @@
+/* ==================== Glance ====================
+   The floating look at a link you Alt+click (JS/page_glance.uc.js): a card over the dimmed
+   page, with close and "open in a new tab" buttons beside it.
+   Size and dimming: --dia-glance-... in settings.css. */
+#dia-glance
+{
+    position: fixed;
+    border-radius: 0 0 var(--dia-radius) var(--dia-radius); /* the page area's */
+    overflow: clip;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(0 0 0 / var(--dia-glance-dim));
+    animation: dia-glance-dim-in var(--dur-micro) var(--ease-micro) both;
+
+    &[closing]
+    {
+        animation: dia-glance-dim-out var(--dur-micro) var(--ease-micro) both;
+        pointer-events: none;
+
+        .dia-glance-card,
+        .dia-glance-buttons
+        {
+            animation: dia-glance-card-out var(--dur-micro) var(--ease-micro) both;
+        }
+    }
+}
+
+.dia-glance-card
+{
+    display: flex;
+    flex-direction: column;
+    width: var(--dia-glance-width);
+    height: var(--dia-glance-height);
+    border-radius: var(--dia-radius);
+    overflow: clip;
+    background-color: var(--toolbar-background-color);
+    box-shadow: var(--dia-shadow-card),
+                0 0 0 1px color-mix(in srgb, white 10%, transparent);
+    animation: dia-glance-card-in var(--dur-panel) var(--spring-snappy) both;
+
+    > browser
+    {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+    }
+}
+
+/* Close and "open in a new tab", in a column just outside the card's top-right corner */
+.dia-glance-buttons
+{
+    position: absolute;
+    top: calc((100% - var(--dia-glance-height)) / 2);
+    left: calc(50% + var(--dia-glance-width) / 2 + 10px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    animation: dia-glance-card-in var(--dur-panel) var(--spring-snappy) both;
+}
+
+.dia-glance-button
+{
+    appearance: none;
+    width: 32px;
+    height: 32px;
+    padding: 8px;
+    border: none;
+    border-radius: var(--dia-radius);
+    background-color: var(--toolbar-background-color);
+    color: var(--toolbar-text-color);
+    box-shadow: var(--dia-shadow-popup);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 16px;
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
+    cursor: default;
+
+    &:hover
+    {
+        background-color: color-mix(in srgb, var(--toolbar-background-color), currentColor 12%);
+    }
+
+    &.dia-glance-close
+    {
+        background-image: url("../icons/x.svg");
+    }
+
+    &.dia-glance-expand
+    {
+        background-image: url("../icons/square-arrow-out-up-right.svg");
+    }
+}
+
+@keyframes dia-glance-dim-in
+{
+    from { background-color: transparent; }
+}
+
+@keyframes dia-glance-dim-out
+{
+    to { background-color: transparent; }
+}
+
+@keyframes dia-glance-card-in
+{
+    from
+    {
+        opacity: 0;
+        scale: 0.94;
+        translate: 0 14px;
+    }
+}
+
+@keyframes dia-glance-card-out
+{
+    to
+    {
+        opacity: 0;
+        scale: 0.97;
+        translate: 0 8px;
+    }
+}

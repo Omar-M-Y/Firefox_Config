@@ -1,0 +1,158 @@
+/* ==================== Tab groups ====================
+   A group starts with a tinted chip with its name. Its tabs look like any other, with a
+   tinted title and a short mark underneath in the group's colour. Click the chip to fold the
+   group up to the tab you're on. (Behaviour: JS/tabs_groups.uc.js) */
+
+/* ---------- The chip ---------- */
+tab-group
+{
+    /* No "+3" counter */
+    > .tab-group-overflow-count-container
+    {
+        display: none !important;
+    }
+
+    > .tab-group-label-container
+    {
+        animation: dia-chip-in var(--dur-ui) var(--spring-snappy);
+        margin-inline: 3px !important;
+        padding-inline: 0 !important;
+
+        /* Firefox's own line under it */
+        &::after
+        {
+            display: none !important;
+        }
+
+        .tab-group-label
+        {
+            --dia-chip-color: color-mix(in srgb, var(--tab-group-color) 72%, currentColor);
+            width: auto !important;
+            height: auto !important;
+            min-width: 0 !important;
+            max-width: var(--dia-group-chip-width) !important;
+            min-height: calc(var(--tab-min-height) - 8px) !important;
+            line-height: calc(var(--tab-min-height) - 8px) !important;
+            margin: auto 0 !important;
+            padding-inline: 10px !important;
+            border-radius: var(--dia-radius) !important;
+            outline: none !important;
+            box-shadow: none !important;
+            color: var(--dia-chip-color) !important;
+            background-color: color-mix(in srgb, var(--tab-group-color) var(--dia-group-tint), transparent) !important;
+            font-weight: 600 !important;
+            text-align: start !important;
+            transition: background-color var(--dur-micro) var(--ease-micro), scale var(--dur-micro) var(--ease-micro) !important;
+
+            &:hover
+            {
+                background-color: color-mix(in srgb, var(--tab-group-color) calc(var(--dia-group-tint) + 10%), transparent) !important;
+            }
+
+            &:active
+            {
+                scale: 0.96;
+            }
+
+            /* a small dot in the group colour before the name */
+            &::before
+            {
+                content: "";
+                display: inline-block;
+                width: 6px;
+                height: 6px;
+                margin-inline-end: 6px;
+                border-radius: 50%;
+                vertical-align: middle;
+                translate: 0 -1px;
+                background-color: var(--tab-group-color);
+            }
+
+            /* dragging a tab over it to drop it in */
+            &[dragover-groupTarget]
+            {
+                outline: 2px solid var(--dia-chip-color) !important;
+                outline-offset: -2px !important;
+            }
+        }
+    }
+}
+
+@keyframes dia-chip-in
+{
+    from { scale: 0.8; opacity: 0; }
+}
+
+/* ---------- The group's tabs ---------- */
+#tabbrowser-tabs tab-group > :is(.tabbrowser-tab, tab-split-view-wrapper > .tabbrowser-tab)
+{
+    /* the mark underneath */
+    .tab-group-line
+    {
+        display: block !important;
+        grid-row: 1 / span 1 !important;
+        grid-column: 1 / span 1 !important;
+        position: relative !important;
+        inset: 0px !important;
+        width: 16px !important;
+        height: 3px !important;
+        border-radius: 3px !important;
+        margin-block: auto 3px !important;
+        margin-inline: auto !important;
+        background-color: var(--tab-group-color) !important;
+        opacity: 0.85;
+        transition: width var(--dur-ui) var(--ease-micro), opacity var(--dur-ui) var(--ease-micro) !important;
+    }
+
+    &:hover .tab-group-line
+    {
+        width: 28px !important;
+        opacity: 1;
+    }
+
+    &:not([visuallyselected], [multiselected]) .tab-label
+    {
+        color: color-mix(in srgb, var(--tab-group-color) 45%, currentColor) !important;
+    }
+
+    /* the tab you're on: a wider mark */
+    &[visuallyselected] .tab-group-line
+    {
+        width: 28px !important;
+        opacity: 1;
+    }
+}
+
+/* ---------- Folded ----------
+   Only the tab you're on shows */
+#tabbrowser-tabs[orient="horizontal"] tab-group[collapsed]:not([movingtabgroup])
+{
+    > .tabbrowser-tab:not([visuallyselected], [multiselected]),
+    > tab-split-view-wrapper:not([hasactivetab])
+    {
+        min-width: 0 !important;
+        max-width: 0 !important;
+        padding: 0 !important;
+        margin-inline: 0 !important;
+        overflow: clip !important;
+        opacity: 0;
+    }
+}
+
+/* ... and no curves sticking out of the folded ones */
+tab-group[collapsed]
+{
+    .tabbrowser-tab
+    {
+        overflow: clip !important;
+    }
+
+    &[hasactivetab]:not([movingtabgroup])
+    {
+        .tabbrowser-tab[visuallyselected],
+        & tab-split-view-wrapper .tabbrowser-tab:not([visuallyselected])
+        {
+            overflow: visible !important;
+        }
+    }
+}

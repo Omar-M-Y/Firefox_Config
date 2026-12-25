@@ -1,0 +1,44 @@
+/* ==================== Scopes ====================
+   "Tabs  Bookmarks  History  Actions" at the right of the empty command bar: a click searches
+   only that. Hidden once you type, or have chosen one. (JS/commandbar_scopes.uc.js) */
+#dia-cb-scopes
+{
+    display: none;
+    gap: 4px;
+    margin-inline: 6px 2px;
+    flex-shrink: 0;
+}
+
+#urlbar[commandbar][dia-empty]:not([searchmode]) #dia-cb-scopes
+{
+    display: flex;
+    animation: dia-cb-scopes-in var(--dur-ui) var(--ease-micro) both;
+}
+
+.dia-cb-scope
+{
+    margin: 0 !important;
+    padding: 3px 9px;
+    border-radius: var(--dia-radius);
+    font-size: var(--dia-text-small);
+    opacity: 0.75;
+    background-color: var(--dia-fill-rest);
+    cursor: pointer;
+    transition: background-color var(--dur-micro) var(--ease-micro), opacity var(--dur-micro) var(--ease-micro);
+
+    &:hover
+    {
+        opacity: 1;
+        background-color: var(--dia-fill-hover);
+    }
+
+    &:hover:active
+    {
+        background-color: var(--dia-fill-press);
+    }
+}
+
+@keyframes dia-cb-scopes-in
+{
+    from { opacity: 0; }
+}

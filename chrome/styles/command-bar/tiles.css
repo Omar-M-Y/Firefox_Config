@@ -1,0 +1,84 @@
+/* ==================== Tiles ====================
+   The sites you use most, in a row at the top of the empty command bar's list.
+   (JS/commandbar_tiles.uc.js. Their size: --dia-tile-size) */
+#dia-cb-tiles
+{
+    display: none;
+    position: relative;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 2px;
+    padding: 10px 8px 8px;
+    border-bottom: 1px solid var(--dia-line);
+
+    #urlbar[commandbar][dia-empty][dia-tiles]:not([searchmode]) &
+    {
+        display: grid;
+    }
+}
+
+.dia-cb-tile
+{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px 7px;
+    border-radius: var(--dia-radius);
+    cursor: default;
+    transition: background-color var(--dur-micro) var(--ease-micro);
+
+    &:is(:hover, [selected])
+    {
+        background-color: var(--dia-fill-hover);
+
+        > .dia-cb-tile-icon
+        {
+            background-color: var(--dia-fill-selected);
+        }
+    }
+
+    &[selected]
+    {
+        outline: 1.5px solid var(--dia-accent);
+        outline-offset: -1.5px;
+    }
+
+    &:hover:active
+    {
+        background-color: var(--dia-fill-press);
+    }
+}
+
+.dia-cb-tile-icon
+{
+    display: grid;
+    place-items: center;
+    width: var(--dia-tile-size);
+    height: var(--dia-tile-size);
+    border-radius: var(--dia-radius);
+    background-color: var(--dia-fill-rest);
+    transition: background-color var(--dur-micro) var(--ease-micro);
+
+    /* behind an icon as dark (or light) as the bar itself */
+    &[backing="light"] { background-color: rgb(236 236 240) !important; }
+    &[backing="dark"] { background-color: rgb(44 44 50) !important; }
+
+    > img
+    {
+        width: 22px;
+        height: 22px;
+        object-fit: contain;
+        -moz-context-properties: fill;
+        fill: currentColor;
+    }
+}
+
+.dia-cb-tile-name
+{
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--dia-text-small);
+    opacity: 0.8;
+}

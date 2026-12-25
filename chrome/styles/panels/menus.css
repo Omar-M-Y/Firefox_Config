@@ -1,0 +1,37 @@
+/* ==================== Menus ====================
+   The box of the hamburger menu, right-click menus and panels, like the Archive: solid, in the
+   colour of the list under the address bar. It rolls down as one piece when it opens
+   (JS/panels_motion.uc.js, speed: --dia-menu-time in settings.css).
+
+   Windows could draw the box instead, with the page blurred behind it, as it does in glass.css.
+   But then the box can't roll down: Windows shows all of it at once. Windows only: a Mac draws
+   its own menus. */
+@media (-moz-platform: windows)
+{
+    /* Not the lists of choices on web pages, which use the page's own colours, and not the ones
+       in glass.css */
+    :is(panel[type="arrow"], menupopup):not(#ContentSelectDropdown > menupopup, #ctrlTab-panel,
+        #tab-preview-panel, #tabgroup-preview-panel, #tab-note-preview-panel)
+    {
+        appearance: none !important; /* drawn by Firefox */
+        transform: none !important; /* it rolls, so no sliding too */
+
+        /* (Firefox has two names for some of these and uses both) */
+        --panel-background-color: var(--dia-glass-color) !important;
+        --panel-background: var(--panel-background-color) !important;
+        --panel-text-color: var(--dia-glass-text) !important;
+        --panel-color: var(--dia-glass-text) !important;
+        --panel-border-color: var(--dia-glass-edge) !important;
+        --panel-border-radius: var(--dia-radius) !important;
+        --panel-box-shadow: 0 2px 6px rgb(0 0 0 / 0.3) !important;
+        --panel-shadow: var(--panel-box-shadow) !important;
+        --panel-box-shadow-margin: 8px !important; /* room for the shadow */
+        --panel-shadow-margin: var(--panel-box-shadow-margin) !important;
+    }
+}
+
+/* Instead of Firefox's own fade when a panel opens */
+panel[dia-motion][animate="open"]
+{
+    transition: none !important;
+}

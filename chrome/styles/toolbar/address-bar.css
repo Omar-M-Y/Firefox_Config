@@ -1,0 +1,57 @@
+/* ==================== Address bar ====================
+   No box, border or shadow: just the text on the toolbar until you hover. */
+
+#urlbar:not([focused], [open], [popover-open], [breakout-extend], [commandbar])
+{
+    .urlbar-background
+    {
+        background-color: transparent !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        outline: none !important;
+        transition: background-color var(--dur-micro) var(--ease-micro) !important;
+    }
+
+    &:hover .urlbar-background
+    {
+        background-color: var(--dia-fill-hover) !important;
+    }
+
+    /* The small chips at the left (site/"Firefox" badge, search engine picker) */
+    :is(#identity-icon-box, #identity-permission-box, #tracking-protection-icon-container,
+        #searchmode-switcher, #urlbar-searchmode-switcher):not(:hover)
+    {
+        background-color: transparent !important;
+    }
+}
+
+/* ---------- The icons ----------
+   Shield, search engine, bookmark star, reader view, translate ... only show while the mouse
+   is over the bar, you type in it, or one has its panel open. They keep their space, so the
+   address doesn't move.
+   Always shown, because they warn you: "not secure", data breaches, permission questions, and
+   camera / microphone / location in use.
+   (Mini windows always show the security icon and never the rest: windows/mini-window.css.) */
+#urlbar
+{
+    #trust-icon-container,
+    #tracking-protection-icon-container,
+    #identity-icon-box,
+    .searchmode-switcher,
+    #page-action-buttons
+    {
+        transition: opacity var(--dur-micro) var(--ease-micro) !important;
+    }
+
+    &:not(:hover, :focus-within, [focused], [open], [popover-open], [breakout-extend], [commandbar], [searchmode])
+    {
+        :root:not([littlefox]) & #trust-icon-container:not(.insecure, .breached, .warning, [open]),
+        #tracking-protection-icon-container:not([open]),
+        :root:not([littlefox]) & #identity-box:not(.notSecure, .notSecureText, .mixedActiveContent, .mixedDisplayContent, .weakCipher, .certErrorPage, .httpsOnlyErrorPage) > #identity-icon-box:not([open]),
+        .searchmode-switcher:not([open], [aria-expanded="true"]),
+        #page-action-buttons:not(:has([open], [aria-expanded="true"]))
+        {
+            opacity: 0 !important;
+        }
+    }
+}

@@ -1,0 +1,106 @@
+/* ==================== Tab bar ====================
+   The bar the tabs sit in. (This and the tab shape were first based on WaveFox,
+   github.com/QNetITQ/WaveFox.) */
+
+:root
+{
+    /* The curves where the selected tab meets the toolbar, at most half a tab's height */
+    --tab-border-radius: var(--dia-radius) !important;
+    --tab-first-last-inline-margin: clamp(0px, var(--tab-border-radius), calc(var(--tab-min-height) / 2)) !important;
+    --tabstrip-min-height: auto !important;
+}
+
+/* Keep the title bar fully drawn (no fade when the window loses focus) */
+:root[customtitlebar] .browser-titlebar
+{
+    will-change: auto !important;
+    transition: none !important;
+    opacity: 1 !important;
+}
+
+/* No line between the tabs and the toolbar */
+#nav-bar
+{
+    border-top: none !important;
+}
+
+/* Firefox View's divider at the start of the tabs */
+#tabbrowser-tabs::before
+{
+    display: none !important;
+}
+
+#TabsToolbar
+{
+    --toolbarbutton-padding-inner: calc(var(--tab-min-height) / 4 - 2px) !important;
+}
+
+/* Breathing room at both ends of the tab bar */
+#TabsToolbar-customization-target > :is(toolbarbutton, toolbaritem):first-child,
+#TabsToolbar-customization-target > toolbarpaletteitem:first-child > :is(toolbarbutton, toolbaritem)
+{
+    padding-inline-start: var(--toolbar-padding-inline) !important;
+}
+
+#TabsToolbar-customization-target > :is(toolbarbutton, toolbaritem):last-child,
+#TabsToolbar-customization-target > toolbarpaletteitem:last-child > :is(toolbarbutton, toolbaritem)
+{
+    padding-inline-end: var(--toolbar-padding-inline) !important;
+}
+
+/* Space above the tabs */
+#TabsToolbar .toolbar-items
+{
+    margin-top: var(--dia-tabs-top-space) !important;
+}
+
+/* On a Mac the window buttons are at the left */
+@media (-moz-platform: macos)
+{
+    #TabsToolbar .titlebar-buttonbox-container
+    {
+        margin-inline-end: var(--dia-mac-buttons-gap) !important;
+    }
+}
+
+/* ---------- The ends of the row ----------
+   Room for the selected tab's curves at either end. The row scrolls inside a part of
+   Firefox that can't be reached from here, except through variables. */
+#tabbrowser-tabs:first-child
+{
+    #pinned-tabs-container:not(:empty)
+    {
+        --dia-scrollbox-first-padding: var(--tab-first-last-inline-margin);
+    }
+
+    #pinned-tabs-container:empty ~ #tabbrowser-arrowscrollbox
+    {
+        --dia-scrollbox-first-padding: var(--tab-first-last-inline-margin);
+    }
+}
+
+:is(#pinned-tabs-container, #tabbrowser-arrowscrollbox)
+{
+    &:not([overflowing])
+    {
+        --dia-scrollbox-overflow: visible;
+    }
+
+    &[overflowing]
+    {
+        --dia-scrollbox-first-padding: var(--tab-first-last-inline-margin);
+        --dia-scrollbox-last-padding: var(--tab-first-last-inline-margin);
+    }
+}
+
+scrollbox[part="scrollbox"][orient="horizontal"][smoothscroll="true"]
+{
+    /* room for the selected tab's curves at either end */
+    padding-inline-start: var(--dia-scrollbox-first-padding, revert-rule) !important;
+    padding-inline-end: var(--dia-scrollbox-last-padding, revert-rule) !important;
+    scroll-padding-inline: var(--dia-scrollbox-last-padding, revert-rule) !important;
+    overflow: var(--dia-scrollbox-overflow, hidden) !important;
+    /* keep the top of the tabs unclipped by the space above them */
+    margin-top: calc(-1 * var(--dia-tabs-top-space)) !important;
+    padding-top: var(--dia-tabs-top-space) !important;
+}

@@ -1,0 +1,20 @@
+/* ==================== The page area ====================
+   The part of the window web pages are in: the bottom of the card (toolbar/frame.css is the
+   top), with rounded bottom corners. */
+#tabbrowser-tabbox
+{
+    position: relative; /* the loading line is placed in it */
+    overflow: clip !important;
+    border-radius: 0 0 var(--dia-radius) var(--dia-radius) !important;
+    transition: opacity var(--dur-ui) var(--ease-micro) !important;
+}
+
+/* Dimmed behind the command bar and the open address bar (--dia-page-dim) */
+:root[commandbar-open],
+:root:not([littlefox]):has(#urlbar[popover-open]:not([commandbar]))
+{
+    #tabbrowser-tabbox
+    {
+        opacity: var(--dia-page-dim) !important;
+    }
+}

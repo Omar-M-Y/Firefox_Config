@@ -1,0 +1,136 @@
+/* ==================== Extensions panel ====================
+   The panel behind the puzzle button: every extension as a tile in a grid. Click a tile to use
+   it; its ••• (top corner, on hover) has Pin to Toolbar, Manage and Remove.
+   (JS/toolbar_extensions.uc.js moves the extensions in here. Size: --dia-drawer-...) */
+#unified-extensions-view
+{
+    width: var(--dia-drawer-width) !important;
+
+    > .panel-header h1
+    {
+        font-size: var(--dia-text-title) !important;
+        font-weight: 600 !important;
+    }
+
+    > toolbarseparator
+    {
+        opacity: 0.5;
+    }
+}
+
+/* The grid */
+#unified-extensions-view :is(#unified-extensions-area, #overflowed-extensions-list, .unified-extensions-list):not(:empty)
+{
+    display: grid !important;
+    grid-template-columns: repeat(var(--dia-drawer-columns), minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px 8px !important;
+}
+
+/* A tile */
+#unified-extensions-view .unified-extensions-item
+{
+    position: relative;
+    margin: 0 !important;
+    border-radius: var(--dia-radius);
+    background-color: var(--dia-fill-rest);
+    transition: background-color var(--dur-micro) var(--ease-micro), scale var(--dur-micro) var(--ease-micro);
+
+    &:hover
+    {
+        background-color: var(--dia-fill-hover);
+    }
+
+    &:active
+    {
+        scale: 0.97;
+    }
+
+    /* (warnings about permissions don't fit in a tile; Manage extensions has them) */
+    > unified-extensions-item-messagebar-wrapper
+    {
+        display: none !important;
+    }
+}
+
+#unified-extensions-view .unified-extensions-item-row-wrapper
+{
+    flex-direction: column !important;
+    height: 100%;
+}
+
+/* Icon above the name */
+#unified-extensions-view .unified-extensions-item-action-button
+{
+    flex: 1 !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 7px;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 14px 6px 10px !important;
+    border-radius: var(--dia-radius) !important;
+    background: transparent !important;
+
+    > .toolbarbutton-badge-stack,
+    > .unified-extensions-item-icon
+    {
+        margin: 0 !important;
+    }
+
+    :is(.toolbarbutton-icon, .unified-extensions-item-icon)
+    {
+        width: 26px !important;
+        height: 26px !important;
+    }
+}
+
+#unified-extensions-view .unified-extensions-item-contents
+{
+    align-items: center !important;
+    max-width: 100%;
+    margin: 0 !important;
+}
+
+#unified-extensions-view .unified-extensions-item-name
+{
+    max-width: 100%;
+    margin: 0 !important;
+    font-size: var(--dia-text-small) !important;
+    text-align: center;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    text-overflow: ellipsis !important;
+}
+
+#unified-extensions-view .unified-extensions-item-message-deck
+{
+    display: none !important;
+}
+
+/* ••• in the top corner, on hover */
+#unified-extensions-view .unified-extensions-item-menu-button
+{
+    position: absolute !important;
+    top: 2px;
+    inset-inline-end: 2px;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0;
+    transition: opacity var(--dur-micro) var(--ease-micro);
+
+    > .toolbarbutton-icon
+    {
+        width: 14px !important;
+        height: 14px !important;
+        padding: 4px !important;
+        border-radius: var(--dia-radius) !important;
+    }
+
+    .unified-extensions-item:is(:hover, :focus-within) &,
+    &[open]
+    {
+        opacity: 1;
+    }
+}

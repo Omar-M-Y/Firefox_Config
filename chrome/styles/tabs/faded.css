@@ -1,0 +1,40 @@
+/* ==================== Faded tabs ==================== */
+
+/* ---------- Asleep ----------
+   Tabs put to sleep (JS/tabs_sleep.uc.js, or right-click > Unload Tab) and tabs not loaded yet
+   after a restart: faded, with a grey icon, until you click them. */
+.tabbrowser-tab[pending]:not([selected])
+{
+    .tab-icon-image,
+    .tab-label-container
+    {
+        opacity: 0.5;
+        transition: opacity var(--dur-panel) var(--ease-micro);
+    }
+
+    .tab-icon-image
+    {
+        filter: grayscale(1);
+    }
+}
+
+/* ---------- Being tidied ----------
+   While "Tidy tabs with AI" (JS/tabs_tidy.uc.js) is working, the tabs gently pulse */
+:root[dia-tidying] #tabbrowser-tabs .tabbrowser-tab:not([pinned])
+{
+    animation: dia-tidying 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes dia-tidying
+{
+    to { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    :root[dia-tidying] #tabbrowser-tabs .tabbrowser-tab:not([pinned])
+    {
+        animation: none;
+        opacity: 0.7;
+    }
+}

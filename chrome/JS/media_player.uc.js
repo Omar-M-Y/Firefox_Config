@@ -1,14 +1,17 @@
 // ==UserScript==
-// @name           Dia media player
+// @name           Media player
 // @description    A small player in the toolbar, right of the address bar, for media
 //                 playing in this window's tabs. Normally it's just the artwork and
 //                 little bars that move while it plays.
 //                 - Hover over it (or click it): a bigger player opens under it with
-//                   large artwork, a seek bar (click or drag), previous / play-pause /
-//                   next (or back/forward 5 seconds when the site has no tracks),
-//                   picture-in-picture and "go to tab". Other tabs with media are listed
+//                   the artwork melting into it, in the artwork's own colours, a seek
+//                   bar (click or drag), previous / play-pause / next (or back/forward
+//                   5 seconds when the site has no tracks), picture-in-picture, "go to
+//                   tab" and volume (drag or scroll). Other tabs with media are listed
 //                   there too (click one to show it, double-click to go to its tab, or
 //                   play/pause it from the list). It closes when the mouse leaves.
+//                   With the keyboard: Tab to it, then Tab again to reach the buttons;
+//                   Esc closes it.
 //                 - Middle-click it: pauses that tab's media and takes it off the
 //                   toolbar. It comes back as soon as you play it again.
 //                 - Several tabs with media: it looks like a stack of cards; scroll over
@@ -16,48 +19,96 @@
 //                 Media paused for 5 minutes ("dia.media.minutes" in about:config /
 //                 user.js, 0 = never) or in a tab that goes to sleep is taken off too.
 //                 The bars are an animation: they don't follow the actual sound.
-//                 Styles: dia_media.css.
+//                 Styles: styles/media/.
 // ==/UserScript==
 
 (function () {
   if (!window.gBrowser) return;
   const urlbarContainer = document.getElementById("urlbar-container");
   if (!urlbarContainer) return;
+  const { html, xul, siteOf, pictureOfPage } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/helpers.sys.mjs"
+  ).helpersFor(window);
 
+  const { coloursOf } = ChromeUtils.importESModule("chrome://userscripts/content/lib/colours.sys.mjs");
   const SEEK_SECONDS = 5; // (YouTube and some other sites use their own 5 seconds anyway)
-  const HTML = "http://www.w3.org/1999/xhtml";
-  const make = (tag, cls) => {
-    const el = document.createElementNS(HTML, tag);
-    if (cls) el.className = cls;
-    return el;
-  };
 
-  // ---------- Building the player ----------
-  const item = document.createXULElement("toolbaritem");
-  item.id = "dia-media";
-  // In a narrow window Firefox would move it into the » menu, then back to the wrong end
-  item.setAttribute("overflows", "false");
-  item.hidden = true;
-
-  const pill = make("div", "dia-media-pill");
-  const art = make("img", "dia-media-art");
-  art.setAttribute("alt", "");
-
+  // ---------- The small player ----------
   // Little bars that move while it plays
-  const makeBars = () => {
-    const bars = make("div", "dia-media-bars");
-    bars.append(make("span"), make("span"), make("span"), make("span"));
-    return bars;
-  };
-  pill.append(art, makeBars());
-  item.append(pill);
+  const makeBars = () => html("div", "dia-media-bars", html("span"), html("span"), html("span"), html("span"));
 
-  try {
-    urlbarContainer.after(item);
-  } catch (e) {
-    console.error("[Dia media]", e);
-    return;
-  }
+  const art = html("img", { class: "dia-media-art", alt: "" });
+  const pill = html(
+    "div",
+    { class: "dia-media-pill", tabindex: "0", role: "button", "aria-label": "Media player" },
+    art,
+    makeBars()
+  );
+  // (overflows: in a narrow window Firefox would move it into the » menu, then back to the
+  // wrong end)
+  const item = xul("toolbaritem", { id: "dia-media", overflows: "false" }, pill);
+  item.hidden = true;
+  urlbarContainer.after(item);
+
+  // ---------- The big player (hover over the small one) ----------
+  // It unfolds under the small one: large artwork, title, a seek bar you can click or drag,
+  // the controls, picture-in-picture and "go to tab". With several tabs playing, the others
+  // are listed underneath.
+  const button = (name, title) => html("button", { class: `dia-media-btn ${name}`, ...(title && { title }) });
+
+  // Along the top: what it's doing, and the site
+  const headState = html("span", "dia-media-state");
+  const headSite = html("span", "dia-media-site");
+  // The artwork fills the card, behind everything else
+  const cardArt = html("img", { class: "dia-media-card-art", alt: "" });
+  const cardArtBox = html("div", "dia-media-card-artbox", cardArt);
+  const cardTitle = html("div", "dia-media-card-title");
+  const cardArtist = html("div", "dia-media-card-artist");
+
+  const seekFill = html("div", "dia-media-seek-fill");
+  const seek = html("div", "dia-media-seek", seekFill);
+  const timeNow = html("span");
+  const timeTotal = html("span");
+
+  const pipButton = button("dia-media-pip", "Picture-in-picture");
+  const cardPrev = button("dia-media-prev");
+  const cardPlay = button("dia-media-play dia-media-big");
+  const cardNext = button("dia-media-next");
+  const goButton = button("dia-media-go", "Go to the tab");
+
+  // Along the bottom: mute, and the volume
+  const muteButton = button("dia-media-mute");
+  const volumeFill = html("div", "dia-media-volume-fill");
+  const volumeBar = html(
+    "div",
+    {
+      class: "dia-media-volume-bar",
+      tabindex: "0",
+      role: "slider",
+      "aria-label": "Volume",
+      "aria-valuemin": "0",
+      "aria-valuemax": "100",
+    },
+    volumeFill
+  );
+  const volumeText = html("span", "dia-media-volume-text");
+  const volumeRow = html("div", "dia-media-volume", muteButton, volumeBar, volumeText);
+
+  const card = html(
+    "div",
+    "dia-media-card",
+    cardArtBox,
+    html("div", "dia-media-head", headState, headSite),
+    cardTitle,
+    cardArtist,
+    seek,
+    html("div", "dia-media-times", timeNow, timeTotal),
+    html("div", "dia-media-card-controls", pipButton, cardPrev, cardPlay, cardNext, goButton),
+    volumeRow
+  );
+  const others = html("div", "dia-media-others"); // the other tabs with media
+  const list = html("div", "dia-media-list", html("div", "dia-media-arrow"), card, others);
+  document.documentElement.append(list);
 
   // ---------- State ----------
   let tabs = []; // tabs with media, most recent first
@@ -83,13 +134,7 @@
     }
   }
 
-  function hostOf(tab) {
-    try {
-      return tab.linkedBrowser.currentURI.host;
-    } catch (e) {
-      return "";
-    }
-  }
+  const siteOfTab = tab => siteOf(tab.linkedBrowser?.currentURI);
 
   function artFor(tab, metadata) {
     const artwork = metadata.artwork?.[0]?.src;
@@ -265,44 +310,142 @@
     if (list.hasAttribute("open")) fillList();
   }
 
-  // ---------- The popout (hover over the player) ----------
-  // A bigger player that unfolds under the small one: large artwork, title, a seek
-  // bar you can click or drag, the controls, picture-in-picture and "go to tab".
-  // With several tabs playing, the others are listed underneath.
-  const list = make("div", "dia-media-list");
-  document.documentElement.append(list);
+  // ---------- Colours from the artwork ----------
+  // Its two strongest colours, as hue and strength; the CSS makes the card, seek bar and
+  // play button from them. Artwork without colour gives silver.
+  const colours = new Map(); // picture -> { hue, chroma, hue2 }
 
-  const card = make("div", "dia-media-card");
-  const cardArt = make("img", "dia-media-card-art");
-  cardArt.setAttribute("alt", "");
-  const cardTitle = make("div", "dia-media-card-title");
-  const cardArtist = make("div", "dia-media-card-artist");
+  cardArt.addEventListener("load", () => {
+    const src = cardArt.getAttribute("src");
+    let found = colours.get(src);
+    if (!found) {
+      try {
+        found = coloursOf(cardArt, document);
+      } catch (e) {
+        found = { hue: 0, chroma: 0, hue2: 0 };
+      }
+      if (colours.size > 30) colours.clear();
+      colours.set(src, found);
+    }
+    list.style.setProperty("--hue", found.hue.toFixed(1));
+    list.style.setProperty("--hue2", found.hue2.toFixed(1));
+    list.style.setProperty("--colour", found.chroma.toFixed(2));
+  });
 
-  const seek = make("div", "dia-media-seek");
-  const seekFill = make("div", "dia-media-seek-fill");
-  seek.append(seekFill);
-  const times = make("div", "dia-media-times");
-  const timeNow = make("span");
-  const timeTotal = make("span");
-  times.append(timeNow, timeTotal);
+  // ---------- Volume ----------
+  // Firefox can mute a tab's media itself, but the volume belongs to the player in the
+  // page, so a small script there reads and sets it.
+  const IN_PAGE = `(() => {
+    const players = () => {
+      const found = [];
+      const look = win => {
+        try {
+          const list = [...win.document.querySelectorAll("video, audio")];
+          if (!list.length) {
+            for (const el of win.document.querySelectorAll("*")) {
+              const root = el.openOrClosedShadowRoot;
+              if (root) list.push(...root.querySelectorAll("video, audio"));
+            }
+          }
+          found.push(...list);
+          for (let i = 0; i < win.frames.length; i++) look(win.frames[i]);
+        } catch (e) {} // a frame from another site
+      };
+      look(content);
+      return found;
+    };
+    const tell = () => {
+      const all = players();
+      const main = all.find(p => !p.paused) || all.find(p => p.currentTime > 0) || all[0];
+      sendAsyncMessage("DiaMedia:Volume", main ? main.volume : null);
+    };
+    addMessageListener("DiaMedia:GetVolume", tell);
+    addMessageListener("DiaMedia:SetVolume", ({ data }) => {
+      for (const p of players()) p.volume = data;
+    });
+  })()`;
+  const reached = new WeakSet(); // message managers with the script in them
+  let volume = null; // of the tab shown, 0 to 1; null = its player can't be reached
+  let settingVolume = false; // while dragging
 
-  const controls = make("div", "dia-media-card-controls");
-  const pipButton = make("button", "dia-media-btn dia-media-pip");
-  pipButton.setAttribute("title", "Picture-in-picture");
-  const cardPrev = make("button", "dia-media-btn dia-media-prev");
-  const cardPlay = make("button", "dia-media-btn dia-media-play dia-media-big");
-  const cardNext = make("button", "dia-media-btn dia-media-next");
-  const goButton = make("button", "dia-media-btn dia-media-go");
-  goButton.setAttribute("title", "Go to the tab");
-  controls.append(pipButton, cardPrev, cardPlay, cardNext, goButton);
+  function askVolume() {
+    const mm = current?.linkedBrowser?.messageManager;
+    if (!mm) return;
+    if (!reached.has(mm)) {
+      reached.add(mm);
+      mm.addMessageListener("DiaMedia:Volume", ({ data, target }) => {
+        if (target !== current?.linkedBrowser || settingVolume) return;
+        volume = data;
+        showVolume();
+      });
+      mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(IN_PAGE), false);
+    }
+    mm.sendAsyncMessage("DiaMedia:GetVolume");
+  }
 
-  // Fills the card, behind everything else
-  const cardArtBox = make("div", "dia-media-card-artbox");
-  cardArtBox.append(cardArt);
-  card.append(cardArtBox, cardTitle, cardArtist, seek, times, controls);
+  function showVolume() {
+    const muted = !!controllerOf(current)?.isMuted;
+    volumeRow.toggleAttribute("muted", muted || volume === 0);
+    volumeRow.toggleAttribute("no-volume", volume == null);
+    const percent = Math.round((muted ? 0 : (volume ?? 0)) * 100);
+    volumeFill.style.width = `${percent}%`;
+    volumeBar.setAttribute("aria-valuenow", percent);
+    volumeText.textContent = volume == null ? (muted ? "Muted" : "Mute this tab") : `${percent}%`;
+    muteButton.setAttribute("title", muted ? "Unmute" : "Mute");
+  }
 
-  const others = make("div", "dia-media-others");
-  list.append(card, others);
+  let checkVolume = null;
+  function setVolume(value) {
+    if (volume == null) return;
+    volume = Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
+    const c = controllerOf(current);
+    if (c?.isMuted && volume > 0) c.unmute();
+    current?.linkedBrowser?.messageManager?.sendAsyncMessage("DiaMedia:SetVolume", volume);
+    showVolume();
+    // Some sites put their own back: show what it really is
+    clearTimeout(checkVolume);
+    checkVolume = setTimeout(askVolume, 400);
+  }
+
+  muteButton.addEventListener("click", () => {
+    const c = controllerOf(current);
+    if (!c) return;
+    if (c.isMuted) c.unmute();
+    else c.mute();
+    setTimeout(showVolume, 60);
+  });
+
+  const volumeAt = event => {
+    const r = volumeBar.getBoundingClientRect();
+    return (event.clientX - r.left) / r.width;
+  };
+  volumeBar.addEventListener("pointerdown", event => {
+    if (event.button != 0) return;
+    volumeBar.setPointerCapture(event.pointerId);
+    settingVolume = true;
+    setVolume(volumeAt(event));
+  });
+  volumeBar.addEventListener("pointermove", event => {
+    if (settingVolume) setVolume(volumeAt(event));
+  });
+  for (const type of ["pointerup", "pointercancel"]) {
+    volumeBar.addEventListener(type, () => {
+      if (!settingVolume) return;
+      settingVolume = false;
+      if (!list.matches(":hover") && !item.matches(":hover")) closeList(false);
+    });
+  }
+  volumeRow.addEventListener("wheel", event => {
+    event.preventDefault();
+    if (event.deltaY) setVolume((controllerOf(current)?.isMuted ? 0 : volume) - Math.sign(event.deltaY) * 0.05);
+  });
+  volumeBar.addEventListener("keydown", event => {
+    const step = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setVolume(volume + step);
+  });
 
   const clock = s => {
     s = Math.max(0, Math.floor(s));
@@ -317,17 +460,13 @@
   async function pictureOf(tab) {
     const cached = pictures.get(tab);
     if (cached && performance.now() - cached.at < 5000) return cached.url;
-    const wg = tab.linkedBrowser?.browsingContext?.currentWindowGlobal;
-    if (!wg) return null;
-    const width = 600;
-    const scale = width / Math.max(1, tab.linkedBrowser.getBoundingClientRect().width || 1200);
-    const bitmap = await wg.drawSnapshot(null, Math.min(1, scale), "black");
-    const canvas = make("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    canvas.getContext("2d").drawImage(bitmap, 0, 0);
-    bitmap.close?.();
-    const url = canvas.toDataURL("image/jpeg", 0.75);
+    const width = tab.linkedBrowser?.getBoundingClientRect().width || 1200;
+    const picture = await pictureOfPage(tab.linkedBrowser, {
+      scale: Math.min(1, 600 / width),
+      background: "black",
+    });
+    if (!picture) return null;
+    const url = picture.toDataURL("image/jpeg", 0.75);
     pictures.set(tab, { url, at: performance.now() });
     return url;
   }
@@ -352,13 +491,25 @@
     timeTotal.textContent = clock(s.total);
   }
 
+  let volumeOf = null; // the tab the volume shown belongs to
+
   function fillCard() {
     const tab = current;
     const c = controllerOf(tab);
     if (!tab || !c) return;
     const metadata = metadataOf(c);
     cardTitle.textContent = metadata.title || tab.label;
-    cardArtist.textContent = metadata.artist || hostOf(tab);
+    const site = siteOfTab(tab);
+    cardArtist.textContent = [metadata.artist || site, metadata.album].filter(Boolean).join(" • ");
+    headState.textContent = isPlaying(c) ? "Now playing" : "Paused";
+    headSite.textContent = site;
+    if (volumeOf !== tab) {
+      // another tab: ask again
+      volumeOf = tab;
+      volume = null;
+      askVolume();
+    }
+    showVolume();
     cardTitle.setAttribute("title", cardTitle.textContent);
 
     // Artwork, or else a picture of the page, or else the site icon
@@ -398,32 +549,29 @@
       const c = controllerOf(tab);
       const metadata = metadataOf(c);
 
-      const row = make("div", "dia-media-row");
+      const row = html("div", "dia-media-row");
       row.style.setProperty("--i", i + 1);
       row.toggleAttribute("playing", isPlaying(c));
       row.setAttribute("title", "Click to show it here, double-click to go to the tab");
 
-      const rowArt = make("img", "dia-media-art");
-      rowArt.setAttribute("alt", "");
-      rowArt.setAttribute("src", artFor(tab, metadata));
-
-      const rowText = make("div", "dia-media-text");
-      const rowTitle = make("div", "dia-media-title");
-      rowTitle.textContent = metadata.title || tab.label;
-      const rowArtist = make("div", "dia-media-artist");
-      rowArtist.textContent = metadata.artist || hostOf(tab);
-      rowText.append(rowTitle, rowArtist);
-
-      const bars = makeBars();
-
-      const rowPlay = make("button", "dia-media-btn dia-media-play");
-      rowPlay.setAttribute("title", isPlaying(c) ? "Pause" : "Play");
-      rowPlay.addEventListener("click", event => {
-        event.stopPropagation();
-        togglePlay(c);
-      });
-
-      row.append(rowArt, rowText, bars, rowPlay);
+      row.append(
+        html("img", { class: "dia-media-art", alt: "", src: artFor(tab, metadata) }),
+        html(
+          "div",
+          "dia-media-text",
+          html("div", "dia-media-title", metadata.title || tab.label),
+          html("div", "dia-media-artist", metadata.artist || siteOfTab(tab))
+        ),
+        makeBars(),
+        html("button", {
+          class: "dia-media-btn dia-media-play",
+          title: isPlaying(c) ? "Pause" : "Play",
+          onclick(event) {
+            event.stopPropagation();
+            togglePlay(c);
+          },
+        })
+      );
       row.addEventListener("click", () => switchTo(tab));
       // Double-click: go to the tab
       row.addEventListener("dblclick", () => {
@@ -449,6 +597,11 @@
     const left = Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - EDGE);
     list.style.left = `${Math.max(EDGE, left)}px`;
     list.style.top = `${r.bottom + 8}px`;
+    // Grows out of the small player, and is joined to it (styles/media/)
+    const from = r.left - parseFloat(list.style.left);
+    list.style.setProperty("--dia-media-from", `${from + r.width / 2}px`);
+    list.style.setProperty("--dia-media-bridge-left", `${from}px`);
+    list.style.setProperty("--dia-media-bridge-width", `${r.width}px`);
     list.style.maxHeight = `${window.innerHeight - r.bottom - 8 - EDGE}px`;
   }
 
@@ -459,8 +612,7 @@
     clearTimeout(openTimer);
     clearTimeout(closeTimer);
     if (item.hidden || list.hasAttribute("open")) return;
-    // Same text colour as the toolbar
-    list.style.color = getComputedStyle(document.getElementById("nav-bar")).color;
+    volumeOf = null; // it may have changed in the page
     fillList();
     placeList();
     list.setAttribute("open", "");
@@ -469,9 +621,20 @@
   function closeList(now) {
     clearTimeout(openTimer);
     clearTimeout(closeTimer);
-    if (seeking != null) return; // not while dragging the seek bar
-    if (now) list.removeAttribute("open");
-    else closeTimer = setTimeout(() => list.removeAttribute("open"), 260);
+    if (seeking != null || settingVolume) return; // not while dragging a bar
+    if (now) hideList();
+    else {
+      closeTimer = setTimeout(() => {
+        // still being used with the keyboard
+        if (!list.querySelector(":focus-visible") && !pill.matches(":focus-visible")) hideList();
+      }, 260);
+    }
+  }
+
+  function hideList() {
+    list.removeAttribute("open");
+    // don't leave the keyboard on a button that can't be seen
+    if (list.contains(document.activeElement)) document.activeElement.blur();
   }
 
   // A short pause before opening, so passing the mouse over doesn't set it off, and
@@ -479,18 +642,43 @@
   item.addEventListener("mouseenter", () => {
     clearTimeout(openTimer);
     clearTimeout(closeTimer);
-    openTimer = setTimeout(openList, 200);
+    openTimer = setTimeout(openList, 100);
   });
   item.addEventListener("mouseleave", () => closeList(false));
   list.addEventListener("mouseenter", () => clearTimeout(closeTimer));
   list.addEventListener("mouseleave", () => closeList(false));
+
+  // The same with the keyboard. The big player sits at the end of the window, so Tab is
+  // passed on to its buttons by hand.
+  pill.addEventListener("focus", () => {
+    if (pill.matches(":focus-visible")) openList();
+  });
+  pill.addEventListener("keydown", event => {
+    if (event.key == "Enter" || event.key == " ") openList();
+    else if (event.key == "Tab" && !event.shiftKey && list.hasAttribute("open")) pipButton.focus();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  pipButton.addEventListener("keydown", event => {
+    if (event.key != "Tab" || !event.shiftKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pill.focus();
+  });
+  for (const el of [pill, list]) {
+    el.addEventListener("focusout", event => {
+      if (event.relatedTarget && (pill.contains(event.relatedTarget) || list.contains(event.relatedTarget))) return;
+      if (!list.matches(":hover") && !item.matches(":hover")) closeList(false);
+    });
+  }
 
   // Click: open it without the pause. Middle-click: pause it and take it off.
   pill.addEventListener("click", event => {
     if (event.button == 0) openList();
   });
   pill.addEventListener("mousedown", event => {
-    if (event.button == 1) event.preventDefault();
+    event.preventDefault(); // a click doesn't take the keyboard away from the page
   });
   pill.addEventListener("auxclick", event => {
     if (event.button != 1) return;
@@ -513,7 +701,7 @@
   window.addEventListener("deactivate", () => closeList(true)); // another window in front
   window.addEventListener("resize", () => closeList(true));
 
-  // ---------- The popout's controls ----------
+  // ---------- The big player's controls ----------
   cardPlay.addEventListener("click", () => togglePlay(controllerOf(current)));
   cardPrev.addEventListener("click", () => {
     const c = controllerOf(current);
@@ -540,7 +728,7 @@
         .getActor("PictureInPictureLauncher")
         .sendAsyncMessage("PictureInPicture:KeyToggle");
     } catch (e) {
-      console.error("[Dia media] picture-in-picture:", e);
+      console.error("[Media player] picture-in-picture:", e);
     }
   });
 
@@ -576,7 +764,7 @@
         const state = positions.get(c);
         Object.assign(state, { position: time, at: performance.now() });
       } catch (e) {
-        console.error("[Dia media] seek:", e);
+        console.error("[Media player] seek:", e);
       }
     }
     updateSeek();
@@ -614,7 +802,7 @@
   });
 
   gBrowser.tabContainer.addEventListener("TabClose", event => remove(event.target));
-  // Put to sleep (tab_sleep.uc.js or Firefox itself)
+  // Put to sleep (tabs_sleep.uc.js or Firefox itself)
   gBrowser.tabContainer.addEventListener("TabBrowserDiscarded", event => remove(event.target));
 
   // Tabs already playing when the window opened

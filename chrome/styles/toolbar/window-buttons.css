@@ -1,0 +1,45 @@
+/* ==================== Window buttons ====================
+   Minimise, maximise and close get a rounded highlight instead of Windows' square one. Only
+   the highlight is smaller: the whole button still takes clicks, so the very corner of the
+   screen still closes a maximised window. (Not on a Mac, or in high contrast themes.) */
+@media (-moz-platform: windows) and (not (prefers-contrast))
+{
+    .titlebar-button
+    {
+        position: relative !important;
+        z-index: 0 !important; /* keeps the highlight behind its own symbol */
+        background-color: transparent !important;
+
+        &::after
+        {
+            content: "";
+            position: absolute;
+            inset: 2px 4px;
+            z-index: -1;
+            border-radius: var(--dia-radius);
+            pointer-events: none;
+            transition: background-color var(--dur-micro) var(--ease-micro);
+        }
+
+        &:hover::after
+        {
+            background-color: var(--dia-fill-hover);
+        }
+
+        &:hover:active::after
+        {
+            background-color: var(--dia-fill-press);
+        }
+
+        /* close: Windows' own reds */
+        &.titlebar-close:hover::after
+        {
+            background-color: hsl(355 86% 49%);
+        }
+
+        &.titlebar-close:hover:active::after
+        {
+            background-color: hsl(355 82% 69%);
+        }
+    }
+}

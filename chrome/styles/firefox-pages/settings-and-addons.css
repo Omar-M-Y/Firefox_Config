@@ -1,0 +1,101 @@
+/* ==================== Settings and Add-ons pages ====================
+   Neutral greys, a silver accent instead of Firefox's purple, cards without borders and a
+   quiet highlight in the list at the left. Colours and borders only: the layout is Firefox's
+   own, so an update can't break the pages. Follows light / dark.
+
+   --dia-page-accent  the accent (switches, ticks, main buttons, links)
+   --dia-page-canvas  the page behind the cards
+   --dia-page-card    the cards */
+@-moz-document url-prefix("about:preferences"),
+               url-prefix("about:settings"),
+               url-prefix("about:addons"),
+               url-prefix("chrome://browser/content/preferences/")
+{
+@media not ((prefers-contrast) or (forced-colors))
+{
+    :root
+    {
+        --dia-page-accent: light-dark(#5c606b, #c8ccd4);
+        --dia-page-canvas: light-dark(#f5f5f7, #18181b);
+        --dia-page-card: light-dark(#ffffff, #212125);
+        --dia-page-line: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.08));
+        --dia-page-tint: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07));
+        --dia-page-tint-strong: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.12));
+
+        /* Page and text */
+        --background-color-canvas: var(--dia-page-canvas) !important;
+        --background-color-box: var(--dia-page-card) !important;
+        --text-color: light-dark(#1d1d20, #ececef) !important;
+        --border-color: var(--dia-page-line) !important;
+
+        /* Accent */
+        --color-accent-primary: var(--dia-page-accent) !important;
+        --color-accent-primary-hover: light-dark(#4b4f59, #d8dbe1) !important;
+        --color-accent-primary-active: light-dark(#3b3e47, #e6e8ec) !important;
+        --color-accent-primary-selected: var(--dia-page-accent) !important;
+        --button-text-color-primary: light-dark(#ffffff, #1b1b1e) !important;
+        --link-color: light-dark(#4b4f59, #c8ccd4) !important;
+        --link-color-hover: light-dark(#1d1d20, #ffffff) !important;
+
+        /* Cards */
+        --card-background-color: var(--dia-page-card) !important;
+        --card-border-color: transparent !important;
+        --card-border-radius: var(--dia-radius) !important; /* the frame's corners */
+        --card-box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.07), rgb(0 0 0 / 0.2)) !important;
+        --card-box-shadow-hover: 0 4px 16px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.35)) !important;
+
+        /* Buttons: tinted, no outline */
+        --button-background-color: var(--dia-page-tint) !important;
+        --button-background-color-hover: var(--dia-page-tint-strong) !important;
+        --button-background-color-active: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.17)) !important;
+        --button-background-color-ghost: transparent !important;
+        --button-border-color: transparent !important;
+        --button-border-color-hover: transparent !important;
+        --button-border-color-active: transparent !important;
+        --button-text-color: var(--text-color) !important;
+        --button-text-color-hover: var(--text-color) !important;
+        --button-text-color-active: var(--text-color) !important;
+
+        /* Text boxes */
+        --input-background-color: var(--dia-page-tint) !important;
+        --input-border-color: transparent !important;
+
+        /* Information notices: grey, not purple (warnings and errors keep their colours) */
+        --background-color-information: light-dark(#e4e4e8, #2f2f35) !important;
+        --icon-color-information: var(--dia-page-accent) !important;
+
+        scrollbar-color: light-dark(rgb(0 0 0 / 0.25), rgb(255 255 255 / 0.2)) transparent !important;
+    }
+
+    /* The boxes inside cards */
+    moz-box-group, moz-box-item, moz-box-button, moz-box-link
+    {
+        --box-border-color: var(--dia-page-line) !important;
+        --box-border: 1px solid var(--dia-page-line) !important;
+    }
+
+    /* Sidebar: the current section is a soft grey pill, not a block of colour */
+    moz-page-nav, moz-page-nav-button
+    {
+        --page-nav-hr-background-color: var(--dia-page-line) !important;
+        --page-nav-button-border-radius: var(--dia-radius) !important;
+        --page-nav-button-border-radius-focused: var(--dia-radius) !important;
+        --page-nav-button-background-color-hover: var(--dia-page-tint) !important;
+        --page-nav-button-background-color-active: var(--dia-page-tint-strong) !important;
+        --page-nav-button-background-color-selected: var(--dia-page-tint-strong) !important;
+        --page-nav-button-text-color-hover: var(--text-color) !important;
+        --page-nav-button-text-color-active: var(--text-color) !important;
+        --page-nav-button-text-color-selected: var(--text-color) !important;
+        --page-nav-button-indicator-background-color: transparent !important;
+    }
+}
+}
+
+/* Pop-up dialogs in Settings: their text boxes aren't tinted, so they need a clearer edge */
+@-moz-document url-prefix("chrome://browser/content/preferences/")
+{
+@media not ((prefers-contrast) or (forced-colors))
+{
+    :root { --border-color: light-dark(rgb(0 0 0 / 0.24), rgb(255 255 255 / 0.22)) !important; }
+}
+}

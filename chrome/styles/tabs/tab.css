@@ -1,0 +1,149 @@
+/* ==================== A tab ====================
+   The selected tab is the toolbar's colour and flows into it with small curves at the
+   bottom, so the two read as one surface. Other tabs have no background until you hover. */
+
+/* Width. Firefox closes a tab by shrinking it to nothing, and takes [fadein] off it to do so:
+   without that word here, closed tabs would stay behind as invisible gaps. */
+#tabbrowser-tabs .tabbrowser-tab[fadein]:not([pinned])
+{
+    max-width: var(--dia-tab-width) !important;
+}
+
+.tabbrowser-tab
+{
+    overflow: visible !important;
+    --tab-border-radius: var(--tab-first-last-inline-margin) !important;
+    --tab-min-width-extra-icons: 0px !important;
+    --tab-icon-end-margin: 6px !important;
+    padding-inline: 0px !important;
+
+    &[visuallyselected]
+    {
+        z-index: 2 !important;
+        filter: none !important;
+
+        .tab-background
+        {
+            /* the toolbar's colour, so tab and toolbar are one surface */
+            background: var(--toolbar-background-color) !important;
+        }
+
+        .tab-content
+        {
+            color: var(--toolbar-text-color) !important;
+        }
+    }
+
+    &:not([visuallyselected])
+    {
+        z-index: 0 !important;
+
+        &[multiselected]
+        {
+            z-index: 1 !important;
+        }
+    }
+
+    /* Unselected tabs: no background, close button only on hover */
+    &:not([visuallyselected], [multiselected])
+    {
+        .tab-background
+        {
+            background: transparent !important;
+            transition: background-color var(--dur-micro) var(--ease-micro) !important;
+        }
+
+        &:not(:hover) .tab-close-button
+        {
+            visibility: hidden !important;
+        }
+    }
+
+    /* Hover: faint tint of the text colour, so it works on any adaptive colour */
+    &:not([visuallyselected]):hover .tab-background
+    {
+        background: var(--dia-fill-hover) !important;
+    }
+
+    /* The attached shape: rounded top corners, outward curves at the bottom */
+    .tab-background
+    {
+        outline: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        display: grid !important;
+        grid-template-rows: auto !important;
+        grid-template-columns: auto !important;
+        margin-inline: calc(-1 * var(--tab-border-radius)) !important;
+        margin-block: 0px !important;
+        border-radius: 0px !important;
+        clip-path: shape(
+            nonzero from 0px 100%,
+            arc by var(--tab-border-radius) calc(-1 * var(--tab-border-radius)) of var(--tab-border-radius) ccw,
+            vline to var(--tab-border-radius),
+            arc by var(--tab-border-radius) calc(-1 * var(--tab-border-radius)) of var(--tab-border-radius) cw,
+            hline to calc(100% - calc(var(--tab-border-radius) * 2)),
+            arc by var(--tab-border-radius) var(--tab-border-radius) of var(--tab-border-radius) cw,
+            vline to calc(100% - var(--tab-border-radius)),
+            arc by var(--tab-border-radius) var(--tab-border-radius) of var(--tab-border-radius) ccw,
+            close
+        );
+
+        .tab-loading-burst
+        {
+            grid-row: 1 / span 1 !important;
+            grid-column: 1 / span 1 !important;
+
+            &::before
+            {
+                position: relative !important;
+                margin: 0px !important;
+            }
+        }
+    }
+
+    /* No container colour line along the top: the dots and the address bar show the space */
+    .tab-context-line
+    {
+        display: none !important;
+    }
+
+    .tab-content
+    {
+        background-position: 50% calc(50% - var(--tab-min-height) / 2 + 2px) !important;
+    }
+
+    .tab-close-button
+    {
+        width: 16px !important;
+        height: 16px !important;
+        padding: 2px !important;
+        margin: 0px !important;
+    }
+
+    .tab-audio-button
+    {
+        --button-size-icon-small: 16px !important;
+        --button-min-height-small: 16px !important;
+        --icon-size-xsmall: 14px !important;
+    }
+}
+
+/* Tab title: one line, cut off with "..." */
+.tab-label-container
+{
+    height: auto !important;
+    font-size: clamp(0px, 1em, 16px) !important;
+    mask-image: none !important;
+}
+
+.tab-label
+{
+    width: 100% !important;
+    height: auto !important;
+    line-height: normal !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    text-overflow: ellipsis !important;
+    margin-block: 0px !important;
+}

@@ -1,0 +1,13 @@
+/* ==================== What the panels share ====================
+   On Windows, menus.css and glass.css change some of these. (Firefox has two names for some of these and uses both.) */
+:is(#tab-preview-panel, #dia-archive-panel, #ctrlTab-panel, #unified-extensions-panel)
+{
+    --panel-background-color: var(--dia-glass-solid) !important;
+    --panel-background: var(--panel-background-color) !important;
+    --panel-text-color: var(--dia-glass-text) !important;
+    --panel-color: var(--panel-text-color) !important;
+    --panel-border-color: var(--dia-glass-edge) !important;
+    --panel-border-radius: var(--dia-radius) !important;
+    --panel-shadow: var(--dia-shadow-popup) !important;
+    --panel-shadow-margin: 12px !important;
+}
