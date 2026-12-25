@@ -62,7 +62,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Archive | Tabs unused for 12 hours are archived; `Ctrl+Alt+A` opens the list |
 | Tab sleep | Tabs unused for 30 minutes are unloaded and fade; click to wake |
 | Copy link | `Ctrl+Shift+C` (`Cmd+Shift+C`), without tracking junk |
-| Media player | Right of the address bar while something plays; hover for the big one, a card in the colours of the artwork; middle-click to pause and remove it. Goes by itself after 5 minutes paused |
+| Media player | Right of the address bar while something plays; hover for the big one, a card in the colours of the artwork; middle-click to pause and remove it. Mute and pause match the sound icon on the tab. Goes by itself after 5 minutes paused |
 | Download card | A card in the corner while something downloads, with buttons to open it or show its folder; drag the finished file out of it into an email, upload box or folder |
 | Screenshot card | `Ctrl+Shift+S`: the picture lands in a card with copy, save and open; drag a saved one out of it |
 | Undo for closed tabs | "Tab closed, Undo" at the top of the page for 5 seconds; `Ctrl+Shift+T` still works after that |

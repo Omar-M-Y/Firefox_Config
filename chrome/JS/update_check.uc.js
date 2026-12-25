@@ -151,6 +151,8 @@
     ["Media player", "media_player.uc.js", () => {
       exists("dia-media");
       fn(gBrowser.selectedBrowser.browsingContext.mediaController, "play", "pause", "getMetadata", "seekTo");
+      fn(gBrowser.selectedTab, "toggleMuteAudio");
+      fn(gBrowser, "_tabAttrModified");
     }],
     ["Loading line", "page_loading_line.uc.js", () => exists("dia-loading-bar")],
     ["Clean links", "links_clean.uc.js", () => {

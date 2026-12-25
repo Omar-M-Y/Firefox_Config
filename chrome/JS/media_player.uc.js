@@ -12,6 +12,8 @@
 //                   play/pause it from the list). It closes when the mouse leaves.
 //                   With the keyboard: Tab to it, then Tab again to reach the buttons;
 //                   Esc closes it.
+//                 - Mute and pause always match the sound icon on the tab, whichever one
+//                   you use, and the page's own mute button.
 //                 - Middle-click it: pauses that tab's media and takes it off the
 //                   toolbar. It comes back as soon as you play it again.
 //                 - Several tabs with media: it looks like a stack of cards; scroll over
@@ -143,6 +145,37 @@
       : tab.image || "chrome://global/skin/icons/defaultFavicon.svg";
   }
 
+  // ---------- Muted ----------
+  // Two kinds: the whole tab (the sound icon on the tab), or the player in the page
+  // (YouTube's own mute button). It shows as muted for either.
+  const pageMuted = new WeakMap(); // message manager -> true or false, as told by IN_PAGE
+
+  const isMuted = tab =>
+    !!controllerOf(tab)?.isMuted || !!pageMuted.get(tab?.linkedBrowser?.messageManager);
+
+  // (through the tab, not its media: that's what changes the icon on the tab)
+  function setMuted(tab, mute) {
+    if (!tab?.linkedBrowser) return;
+    if (tab.linkedBrowser.audioMuted != mute) tab.toggleMuteAudio();
+    const mm = tab.linkedBrowser.messageManager;
+    if (!mute && pageMuted.get(mm)) {
+      pageMuted.set(mm, false);
+      mm.sendAsyncMessage("DiaMedia:Unmute");
+    }
+    render();
+  }
+
+  // Firefox leaves the sound icon on the tab for a few seconds after the sound stops, for
+  // short silences. Paused isn't one: take it off straight away
+  function clearSoundIcon(c) {
+    if (isPlaying(c) || c.isAudible) return;
+    const tab = [...gBrowser.tabs].find(t => controllerOf(t) === c);
+    if (!tab?.hasAttribute("soundplaying")) return;
+    const names = ["soundplaying", "soundplaying-scheduledremoval"];
+    for (const name of names) tab.removeAttribute(name);
+    gBrowser._tabAttrModified(tab, names);
+  }
+
   function togglePlay(c) {
     if (!c) return;
     // Firefox 162 needs a reason for pausing ("user": you pressed it)
@@ -256,8 +289,10 @@
         if (tab) add(tab);
       }
       checkPaused();
+      clearSoundIcon(c);
       render();
     });
+    c.addEventListener("audiblechange", () => clearSoundIcon(c));
     c.addEventListener("metadatachange", () => render());
     c.addEventListener("supportedkeyschange", () => render());
     c.addEventListener("positionstatechange", event => {
@@ -295,7 +330,11 @@
       closeList(true);
       return;
     }
-    for (const t of tabs) hook(controllerOf(t));
+    // (each time: a tab that goes to another site gets new ones)
+    for (const t of tabs) {
+      hook(controllerOf(t));
+      listenIn(t);
+    }
     item.hidden = false;
 
     // Cards stacked behind the player when several tabs have media
@@ -307,6 +346,7 @@
     if (art.getAttribute("src") !== src) art.setAttribute("src", src);
 
     item.toggleAttribute("playing", isPlaying(c));
+    item.toggleAttribute("muted", isMuted(current));
     if (list.hasAttribute("open")) fillList();
   }
 
@@ -334,7 +374,7 @@
 
   // ---------- Volume ----------
   // Firefox can mute a tab's media itself, but the volume belongs to the player in the
-  // page, so a small script there reads and sets it.
+  // page, so a small script there reads and sets it, and says when the page changes it.
   const IN_PAGE = `(() => {
     const players = () => {
       const found = [];
@@ -354,11 +394,19 @@
       look(content);
       return found;
     };
-    const tell = () => {
+    const main = () => {
       const all = players();
-      const main = all.find(p => !p.paused) || all.find(p => p.currentTime > 0) || all[0];
-      sendAsyncMessage("DiaMedia:Volume", main ? main.volume : null);
+      return all.find(p => !p.paused && !p.muted) || all.find(p => !p.paused) || all.find(p => p.currentTime > 0) || all[0];
     };
+    const tell = () => {
+      const p = main();
+      sendAsyncMessage("DiaMedia:Volume", { volume: p ? p.volume : null, muted: !!p && p.muted });
+    };
+    for (const type of ["volumechange", "play"]) addEventListener(type, tell, true);
+    addMessageListener("DiaMedia:Unmute", () => {
+      const p = main();
+      if (p) p.muted = false;
+    });
     addMessageListener("DiaMedia:GetVolume", tell);
     addMessageListener("DiaMedia:SetVolume", ({ data }) => {
       for (const p of players()) p.volume = data;
@@ -368,23 +416,30 @@
   let volume = null; // of the tab shown, 0 to 1; null = its player can't be reached
   let settingVolume = false; // while dragging
 
-  function askVolume() {
-    const mm = current?.linkedBrowser?.messageManager;
-    if (!mm) return;
-    if (!reached.has(mm)) {
-      reached.add(mm);
-      mm.addMessageListener("DiaMedia:Volume", ({ data, target }) => {
-        if (target !== current?.linkedBrowser || settingVolume) return;
-        volume = data;
+  // Puts the script in a tab's page
+  function listenIn(tab) {
+    const mm = tab?.linkedBrowser?.messageManager;
+    if (!mm || reached.has(mm)) return mm;
+    reached.add(mm);
+    mm.addMessageListener("DiaMedia:Volume", ({ data, target }) => {
+      const changed = !!pageMuted.get(mm) != data.muted;
+      pageMuted.set(mm, data.muted);
+      if (target === current?.linkedBrowser && !settingVolume) {
+        volume = data.volume;
         showVolume();
-      });
-      mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(IN_PAGE), false);
-    }
-    mm.sendAsyncMessage("DiaMedia:GetVolume");
+      }
+      if (changed) render();
+    });
+    mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(IN_PAGE), false);
+    return mm;
+  }
+
+  function askVolume() {
+    listenIn(current)?.sendAsyncMessage("DiaMedia:GetVolume");
   }
 
   function showVolume() {
-    const muted = !!controllerOf(current)?.isMuted;
+    const muted = isMuted(current);
     volumeRow.toggleAttribute("muted", muted || volume === 0);
     volumeRow.toggleAttribute("no-volume", volume == null);
     const percent = Math.round((muted ? 0 : (volume ?? 0)) * 100);
@@ -398,8 +453,7 @@
   function setVolume(value) {
     if (volume == null) return;
     volume = Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
-    const c = controllerOf(current);
-    if (c?.isMuted && volume > 0) c.unmute();
+    if (isMuted(current) && volume > 0) setMuted(current, false);
     current?.linkedBrowser?.messageManager?.sendAsyncMessage("DiaMedia:SetVolume", volume);
     showVolume();
     // Some sites put their own back: show what it really is
@@ -407,13 +461,7 @@
     checkVolume = setTimeout(askVolume, 400);
   }
 
-  muteButton.addEventListener("click", () => {
-    const c = controllerOf(current);
-    if (!c) return;
-    if (c.isMuted) c.unmute();
-    else c.mute();
-    setTimeout(showVolume, 60);
-  });
+  muteButton.addEventListener("click", () => setMuted(current, !isMuted(current)));
 
   const volumeAt = event => {
     const r = volumeBar.getBoundingClientRect();
@@ -437,7 +485,7 @@
   }
   volumeRow.addEventListener("wheel", event => {
     event.preventDefault();
-    if (event.deltaY) setVolume((controllerOf(current)?.isMuted ? 0 : volume) - Math.sign(event.deltaY) * 0.05);
+    if (event.deltaY) setVolume((isMuted(current) ? 0 : volume) - Math.sign(event.deltaY) * 0.05);
   });
   volumeBar.addEventListener("keydown", event => {
     const step = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05 }[event.key];
@@ -552,6 +600,7 @@
       const row = html("div", "dia-media-row");
       row.style.setProperty("--i", i + 1);
       row.toggleAttribute("playing", isPlaying(c));
+      row.toggleAttribute("muted", isMuted(tab));
       row.setAttribute("title", "Click to show it here, double-click to go to the tab");
 
       row.append(
@@ -796,7 +845,7 @@
     if (changed.includes("soundplaying") && tab.hasAttribute("soundplaying")) {
       if (tab !== tabs[0]) add(tab);
       else render();
-    } else if (tab === current) {
+    } else if (tab === current || (changed.includes("muted") && tabs.includes(tab))) {
       render();
     }
   });
