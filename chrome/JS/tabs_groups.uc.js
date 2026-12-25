@@ -62,6 +62,7 @@
     if (!group) return;
     joinGroup = null;
     if (tab.group || tab.pinned || !group.isConnected) return;
+    if (tab.userContextId != group.tabs[0]?.userContextId) return; // it opened in another space
     try {
       group.addTabs([tab]);
     } catch (err) {

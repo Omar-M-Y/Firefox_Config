@@ -1,10 +1,11 @@
 /* Menus and panels. Put a line between comment marks to turn that part off. */
 
 @import "shared-look.css";    /* the colour, edge and corners of the panels below */
-@import "menus.css";          /* the box of menus and panels: solid (Windows) */
-@import "glass.css";          /* Ctrl+Tab and tab previews: blurred glass (Windows) */
+@import "glass.css";          /* menus and panels: the page showing through, blurred (Windows) */
 @import "app-menu.css";       /* the hamburger menu */
 @import "extensions.css";     /* the extensions panel (puzzle button) */
 @import "archive.css";        /* archived tabs (Ctrl+Alt+A) */
+@import "download-card.css";  /* the card in the corner while something downloads */
+@import "screenshot-card.css"; /* the card after a screenshot */
 @import "tab-preview.css";    /* the card when you rest the mouse on a tab */
 @import "tab-switcher.css";   /* Ctrl+Tab */

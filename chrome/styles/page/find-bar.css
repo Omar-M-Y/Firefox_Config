@@ -1,35 +1,180 @@
 /* ==================== Find bar (Ctrl+F) ====================
-   Firefox slides the bar in by shrinking the page bit by bit. Here the page changes size once,
-   and what's in the bar moves instead. */
-.browserContainer > findbar:not([noanim])
+   A small glass pill at the top right of the page, over it, so the page never moves.
+   Hovering over it (or Tab from the text) opens the options: highlight all, match case...
+   Width: --dia-find-width in settings.css. In a split view, each side has its own. */
+.browserContainer > findbar
 {
-    transition-duration: 0s !important;
-    transition-delay: 0s !important;
+    position: absolute;
+    grid-area: browserstack !important; /* over the page, not in a row of its own below it */
+    inset: 12px 20px auto auto; /* clear of the scroll bar */
+    z-index: 5;
+    box-sizing: border-box;
+    width: min(var(--dia-find-width), 100% - 32px);
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 5px !important;
+    display: flex !important;
+    align-items: flex-start;
+    border: 1px solid var(--dia-glass-edge) !important;
+    border-radius: var(--dia-radius);
+    background-color: var(--dia-glass) !important;
+    backdrop-filter: var(--dia-glass-filter);
+    box-shadow: var(--dia-shadow-popup);
+    color: var(--dia-glass-text) !important;
+    font-size: var(--dia-text-normal);
 
-    > :is(.findbar-container, .findbar-closebutton)
+    /* drops in from just above, and fades out */
+    &:not([noanim])
     {
         transition: opacity var(--dur-micro) var(--ease-micro),
-                    translate var(--dur-ui) var(--spring-snappy) !important;
+                    translate var(--dur-ui) var(--spring-settle),
+                    visibility 0s !important;
 
         /* the first time in a tab, when Firefox has only just made the bar */
         @starting-style
         {
             opacity: 0;
-            translate: 0 10px;
+            translate: 0 -10px;
         }
     }
 
     &[hidden]
     {
-        /* leaves once its contents have faded */
-        transition-delay: var(--dur-micro) !important;
-
-        > :is(.findbar-container, .findbar-closebutton)
-        {
-            opacity: 0;
-            translate: 0 10px;
-            transition: opacity var(--dur-micro) var(--ease-micro),
-                        translate var(--dur-micro) var(--ease-micro) !important;
-        }
+        opacity: 0;
+        translate: 0 -10px;
+        pointer-events: none;
+        transition-delay: 0s, 0s, var(--dur-micro) !important; /* gone once it has faded */
     }
+
+    > :is(.findbar-container, .findbar-closebutton)
+    {
+        opacity: 1 !important; /* the whole pill fades instead */
+    }
+}
+
+/* ---------- The row: text, "3 of 12", up, down, close ---------- */
+
+.browserContainer > findbar > .findbar-container
+{
+    flex: 1;
+    min-width: 0;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+
+    /* the box round the text and arrows: gone, so the number can sit between them */
+    > hbox { display: contents; }
+
+    /* a new row for what comes after it */
+    &::before
+    {
+        content: "";
+        order: 5;
+        flex-basis: 100%;
+    }
+
+    .findbar-textbox
+    {
+        order: 1;
+        flex: 1 1 90px;
+        width: 0 !important;
+        min-width: 0;
+        height: 28px;
+        padding-inline: 9px !important;
+        border: none !important;
+        border-radius: var(--dia-radius) !important;
+        outline: none !important;
+        box-shadow: none !important;
+        background-color: transparent !important;
+        color: inherit !important;
+        font-size: var(--dia-text-title);
+
+        &::placeholder { color: inherit; opacity: 0.5; }
+
+        &[status="notfound"] { color: color-mix(in srgb, #ff4d5e 75%, currentColor) !important; }
+    }
+
+    > :is(.found-matches, .findbar-find-status)
+    {
+        order: 2;
+        margin: 0 6px !important;
+        font-size: var(--dia-text-small);
+        font-weight: normal !important;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        opacity: 0.6;
+    }
+
+    /* "Phrase not found" is said, "Reached the end of the page" isn't: it doesn't fit */
+    > .findbar-find-status:not([status="notfound"]) { display: none; }
+
+    .findbar-find-previous { order: 3; }
+    .findbar-find-next { order: 4; }
+}
+
+/* The three small buttons */
+.browserContainer > findbar :is(.findbar-find-previous, .findbar-find-next, .findbar-closebutton)
+{
+    appearance: none;
+    flex: none;
+    width: 28px !important;
+    height: 28px;
+    margin: 0 !important;
+    padding: 7px !important;
+    border: none !important;
+    border-radius: var(--dia-radius) !important;
+    background-color: transparent !important;
+    fill: currentColor !important;
+    transition: background-color var(--dur-micro) var(--ease-micro), opacity var(--dur-micro) var(--ease-micro) !important;
+
+    > .toolbarbutton-icon
+    {
+        width: 14px;
+        height: 14px;
+    }
+
+    &:not([disabled]):hover { background-color: var(--dia-fill-hover) !important; }
+    &:not([disabled]):hover:active { background-color: var(--dia-fill-press) !important; }
+}
+
+/* ---------- The options ----------
+   Folded away (but still reachable with Tab) until the mouse is on the pill */
+
+.browserContainer > findbar > .findbar-container > checkbox
+{
+    appearance: none;
+    order: 6;
+    flex: 1 0 40%;
+    height: 0;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0 9px !important;
+    display: flex;
+    align-items: center;
+    overflow: clip;
+    border-radius: var(--dia-radius);
+    opacity: 0;
+    transition: height var(--dur-ui) var(--spring-settle), opacity var(--dur-micro) var(--ease-micro),
+                background-color var(--dur-micro) var(--ease-micro);
+
+    findbar:is(:hover, :has(checkbox:focus-visible)) > .findbar-container > &:not([hidden])
+    {
+        height: 28px;
+        opacity: 1;
+    }
+
+    /* off again when the mouse only passes over it */
+    findbar:hover > .findbar-container > & { transition-delay: 150ms, 150ms, 0s; }
+
+    &:hover { background-color: var(--dia-fill-hover); }
+    &:focus-visible { outline: 2px solid var(--dia-accent); outline-offset: -2px; }
+}
+
+/* Firefox leaves the options out in a split view, for lack of room. Here they fit. */
+.split-view-panel .browserContainer > findbar > .findbar-container > checkbox:not([hidden])
+{
+    display: flex;
 }

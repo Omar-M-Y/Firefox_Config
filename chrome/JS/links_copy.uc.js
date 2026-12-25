@@ -4,49 +4,28 @@
 //                 address (without tracking junk, see links_clean.uc.js), and a small
 //                 "Link copied" bubble appears over the page.
 //                 (This takes the shortcut from Firefox's "pick an element" developer
-//                 tool; F12 still opens the developer tools.) Styles: styles/page/copied-message.css.
+//                 tool; F12 still opens the developer tools.) Styles: styles/page/message.css.
 // ==/UserScript==
 
 (function () {
   if (!window.gBrowser) return;
-  const { html, onShortcut, shortcutLabel, addCommands, copyText } = ChromeUtils.importESModule(
+  const { showMessage, onShortcut, shortcutLabel, addCommands, copyText, pageAddress } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
   const SHORTCUT = "Ctrl+Shift+C"; // the text in the menus follows it
 
-  let bubble = null;
-  let hideTimer = 0;
-
-  function showBubble(text) {
-    if (!bubble) {
-      bubble = html("div", { id: "dia-copied" });
-      document.documentElement.append(bubble);
-    }
-    // Centred near the top of the page area
-    const area = document.getElementById("tabbrowser-tabbox").getBoundingClientRect();
-    bubble.style.left = area.left + area.width / 2 + "px";
-    bubble.style.top = area.top + 16 + "px";
-    bubble.textContent = text;
-    bubble.removeAttribute("show"); // starts the fade-in again if it's already showing
-    void bubble.offsetWidth;
-    bubble.setAttribute("show", "");
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => bubble.removeAttribute("show"), 1400);
-  }
-
   function copyLink() {
-    const uri = gBrowser.selectedBrowser.currentURI;
-    if (!uri || uri.spec == "about:blank") return;
+    const link = pageAddress(gBrowser.selectedBrowser);
+    if (!link || link == "about:blank") return;
     // Without tracking junk (links_clean.uc.js / lib/clean_links.sys.mjs)
-    let link = uri.displaySpec;
     let cleaned = link;
     try {
       const { cleanLink } = ChromeUtils.importESModule("chrome://userscripts/content/lib/clean_links.sys.mjs");
       cleaned = cleanLink(link);
     } catch (e) {}
     copyText(cleaned);
-    showBubble(cleaned != link ? "Clean link copied" : "Link copied");
+    showMessage(cleaned != link ? "Clean link copied" : "Link copied");
   }
 
   // Command for the command bar (commandbar_commands.uc.js)

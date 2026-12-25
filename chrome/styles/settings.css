@@ -20,7 +20,8 @@
                url-prefix("about:logins"), url-prefix("about:protections"),
                url-prefix("about:profiles"), url-prefix("about:firefoxview"),
                url-prefix("about:neterror"), url-prefix("about:certerror"),
-               url-prefix("about:sessionrestore"), url-prefix("about:welcomeback")
+               url-prefix("about:sessionrestore"), url-prefix("about:welcomeback"),
+               url-prefix("about:reader")
 {
 :root
 {
@@ -28,7 +29,7 @@
        One corner for everything: tabs, buttons, bars, menus, cards, the frame.
        Lower is squarer, 0 is square; from about 12px the toolbar buttons become circles.
        (The PDF viewer has its own copy, at the top of firefox-pages/pdf-viewer.css.
-       Windows draws the corners of windows, Ctrl+Tab and tab previews itself, always 8px.) */
+       Windows draws the corners of windows and menus itself, always 8px.) */
     --dia-radius: 10px;
 
     /* ==================== 2 Speed ====================
@@ -38,7 +39,7 @@
     --dur-micro: calc(120ms * var(--dia-motion));
     /* the command bar, cards */
     --dur-ui: calc(220ms * var(--dia-motion));
-    /* menus and lists rolling down */
+    /* the lists under the address bar and command bar rolling down */
     --dia-menu-time: calc(280ms * var(--dia-motion));
     /* bigger things: panels, split view, Glance */
     --dur-panel: calc(280ms * var(--dia-motion));
@@ -76,10 +77,12 @@
     --dia-line: color-mix(in srgb, currentColor 12%, transparent);
 
     /* Glass: the command bar, Ctrl+Tab and cards. How solid it is (lower lets more of the
-       page through, 100% is no glass), and how blurred the page behind it is. Menus and
-       panels are solid (panels/menus.css says why). */
+       page through, 100% is no glass), and how blurred the page behind it is. */
     --dia-glass-opacity: 88%;
     --dia-glass-blur: 60px;
+    /* Menus and panels: how solid the tab's colour is on them (0 to 1; lower shows more of
+       the page). Windows decides how blurred it is. */
+    --dia-menu-opacity: 0.8;
 
     /* Shadows: small pop-ups, and big cards */
     --dia-shadow-popup: 0 12px 32px rgb(0 0 0 / 0.38);
@@ -101,6 +104,9 @@
     /* tab groups: the longest a name chip gets, and how strongly it's tinted */
     --dia-group-chip-width: 150px;
     --dia-group-tint: 22%;
+    /* spaces: how much of the space's colour is in the frame and tab bar (0%: none). A grey
+       space is never tinted */
+    --dia-space-tint: 14%;
     /* spaces: size of a dot, and width of the pill for the one you're in */
     --dia-space-dot: 8px;
     --dia-space-pill: 22px;
@@ -124,6 +130,7 @@
 
     /* ==================== 8 Panels ==================== */
     --dia-preview-width: 260px;    /* the card when you rest the mouse on a tab */
+    --dia-download-width: 300px;   /* the download card in the corner */
     --dia-archive-width: 380px;    /* the Archive ... */
     --dia-archive-height: 480px;   /* ... and the tallest its list gets before it scrolls */
     --dia-drawer-width: 330px;     /* the extensions panel ... */
@@ -143,6 +150,8 @@
     --dia-loading-height: 2px;
     /* split view: height of each side's toolbar */
     --dia-pane-bar-height: 38px;
+    /* Ctrl+F: width of the pill */
+    --dia-find-width: 340px;
     /* the sidebar: space to the page's edges, and between the strip and an open panel */
     --dia-sidebar-inset: 8px;
     --dia-sidebar-gap: 6px;

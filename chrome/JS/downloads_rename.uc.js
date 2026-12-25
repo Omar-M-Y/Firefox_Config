@@ -58,7 +58,7 @@
     try {
       const bc = download.source.browsingContextId && BrowsingContext.get(download.source.browsingContextId);
       const browser = bc?.top?.embedderElement;
-      const tab = browser?.ownerGlobal?.gBrowser?.getTabForBrowser(browser);
+      const tab = (browser?.documentGlobal ?? browser?.ownerGlobal)?.gBrowser?.getTabForBrowser(browser);
       if (tab?.label) return tab.label;
     } catch (e) {}
     // Otherwise a tab showing the page it came from, or the file itself (a PDF open in

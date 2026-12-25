@@ -137,12 +137,14 @@
       // A clear match takes the first row, so Enter switches to it
       let index = 1;
       const best = matches[0];
-      // (unless it's a command, which takes that row: commandbar_commands.uc.js)
-      const isCommand = BrowserWindowTracker.getTopWindow()?.diaCommandBar?.isCommand(
-        queryContext.trimmedSearchString
-      );
+      // (unless it's a command or a site search, which take that row:
+      // commandbar_commands.uc.js and commandbar_sites.uc.js)
+      const win = BrowserWindowTracker.getTopWindow();
+      const taken =
+        win?.diaCommandBar?.isCommand(queryContext.trimmedSearchString) ||
+        win?.diaSiteSearch?.(queryContext.searchString);
       if (
-        !isCommand &&
+        !taken &&
         best.score >= 2 &&
         queryContext.trimmedSearchString.length >= MIN_FIRST_ROW_LENGTH &&
         queryContext.allowAutofill !== false

@@ -1,0 +1,62 @@
+/* ==================== Undo for closed tabs ====================
+   "Tab closed  Undo" at the top of the page (JS/tabs_undo.uc.js). Shown with [show]. */
+#dia-undo
+{
+    position: fixed;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 5px 5px 14px;
+    border: 1px solid var(--dia-glass-edge);
+    border-radius: var(--dia-radius);
+    background-color: var(--dia-glass);
+    backdrop-filter: var(--dia-glass-filter);
+    box-shadow: var(--dia-shadow-popup);
+    color: var(--dia-glass-text);
+    font: menu;
+    font-size: var(--dia-text-normal);
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50% -10px; /* drops in from just above */
+    visibility: hidden;
+    transition: opacity var(--dur-micro) var(--ease-micro),
+                translate var(--dur-ui) var(--spring-settle),
+                visibility 0s var(--dur-micro);
+
+    &[show]
+    {
+        opacity: 1;
+        translate: -50% 0;
+        visibility: visible;
+        transition-delay: 0s;
+    }
+
+    /* the command bar opens right under it: out of the way until it closes */
+    :root[commandbar-open] &
+    {
+        opacity: 0;
+        visibility: hidden;
+    }
+
+    /* out of the way of full-screen videos */
+    :root[inDOMFullscreen] & { display: none; }
+
+    > button
+    {
+        appearance: none;
+        margin: 0;
+        padding: 5px 12px;
+        border: none;
+        border-radius: calc(var(--dia-radius) - 3px);
+        background-color: var(--dia-fill-rest);
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        transition: background-color var(--dur-micro) var(--ease-micro);
+
+        &:hover { background-color: var(--dia-fill-hover); }
+        &:hover:active { background-color: var(--dia-fill-press); }
+        &:focus-visible { outline: 2px solid var(--dia-accent); outline-offset: -2px; }
+    }
+}

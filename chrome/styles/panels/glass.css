@@ -1,21 +1,34 @@
-/* ==================== Glass cards ====================
-   Ctrl+Tab and the cards when you rest the mouse on a tab, blurred like the command bar.
+/* ==================== Glass menus and panels ====================
+   The page shows through them, blurred. The hamburger menu, right-click menus and other panels
+   are in the colour of the tab you're on; Ctrl+Tab and the cards when you rest the mouse on a
+   tab are in the darker colour of the command bar.
 
    Each of these is a little window of its own, so the blur can't be done here like it is for
    the command bar. Windows 11 does it instead (turned on in user.js:
-   widget.windows.mica.popups), and draws their corners, border and shadow. This only applies
-   while that's available: not on a Mac, or with Settings > Personalisation > Colours >
-   Transparency effects off. */
+   widget.windows.mica.popups), and draws their corners, border and shadow. That's also why they
+   open at once: Windows' glass can't move or fade along. This only applies while the blur is
+   available: not on a Mac, or with Settings > Personalisation > Colours > Transparency
+   effects off. */
 @media (-moz-windows-mica-popups)
 {
-    :is(#ctrlTab-panel, #tab-preview-panel, #tabgroup-preview-panel, #tab-note-preview-panel)
+    /* Not the lists of choices on web pages: those use the page's own colours */
+    :is(panel[type="arrow"], #ctrlTab-panel, menupopup):not(#ContentSelectDropdown > menupopup)
     {
-        --panel-background-color: var(--dia-glass) !important;
+        --panel-background-color: var(--dia-menu-glass) !important;
         --panel-background: var(--panel-background-color) !important;
         --panel-text-color: var(--dia-glass-text) !important;
         --panel-color: var(--dia-glass-text) !important;
+    }
 
-        /* ask Windows for the blur, and leave the corners, border and shadow to it */
+    :is(#ctrlTab-panel, #tab-preview-panel, #tabgroup-preview-panel, #tab-note-preview-panel)
+    {
+        --dia-menu-glass: var(--dia-glass);
+    }
+
+    /* Firefox only asks Windows for the blur behind right-click style menus; ask for it
+       behind panels too, and leave the corners, border and shadow to Windows */
+    :is(panel[type="arrow"], #ctrlTab-panel)
+    {
         appearance: auto !important;
         -moz-default-appearance: menupopup !important;
         --panel-border-color: transparent !important;
@@ -24,7 +37,7 @@
         --panel-box-shadow-margin: 0px !important;
         --panel-shadow: none !important;
         --panel-shadow-margin: 0px !important;
-        /* the glass itself can't slide, so the contents don't either */
         transform: none !important;
+        transition: none !important;
     }
 }

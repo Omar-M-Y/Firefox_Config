@@ -3,10 +3,13 @@
    sets that from the page). To change how strong they are, use settings.css. */
 :root
 {
-    /* The frame round the window: the theme's own colour, a bit darker */
+    /* The frame round the window: the theme's own colour, a bit darker, with some of the
+       colour of the space you're in (set below) */
     --dia-frame-color: color-mix(in srgb,
-                                 var(--lwt-accent-color, var(--toolbox-background-color, rgb(28 27 34))),
-                                 black calc(var(--dia-tabstrip-shade) * 100%));
+                                 color-mix(in srgb,
+                                           var(--lwt-accent-color, var(--toolbox-background-color, rgb(28 27 34))),
+                                           black calc(var(--dia-tabstrip-shade) * 100%)),
+                                 var(--dia-space-now, black) var(--dia-space-amount, 0%));
 
     /* Glass: one colour for everything that floats. The frame colour, pushed towards black
        behind light text or white behind dark text */
@@ -14,6 +17,12 @@
     --dia-glass-push: oklch(from var(--dia-glass-text) clamp(0, (0.6 - l) * 1000, 1) 0 0);
     --dia-glass-color: color-mix(in srgb, var(--dia-frame-color), var(--dia-glass-push) 22%);
     --dia-glass: color-mix(in srgb, var(--dia-glass-color) var(--dia-glass-opacity), transparent);
+    /* menus and panels: the colour of the tab you're on */
+    --dia-menu-glass: rgb(from var(--dia-menu-color) r g b / calc(alpha * var(--dia-menu-opacity)));
+    --dia-menu-color: var(--dia-glass-color);
+    /* (that's only a solid colour with a colour theme, like the one Adaptive Tab Bar Colour
+       makes; Firefox's own themes and ones with a picture have see-through toolbars) */
+    &[lwtheme]:not([lwtheme-image]) { --dia-menu-color: var(--toolbar-background-color); }
     /* for panels where nothing blurs the page behind them (Mac, or transparency off) */
     --dia-glass-solid: color-mix(in srgb, var(--dia-glass-color) 96%, transparent);
     --dia-glass-edge: color-mix(in srgb, var(--dia-glass-text) 13%, transparent);
@@ -39,20 +48,44 @@
     }
 }
 
-/* The colours a space can have (they're Firefox's container colours). Used by the dots in
-   the tab bar, the menus and the command bar. */
+/* The colours a space can have (they're Firefox's container colours) */
+:root
+{
+    --dia-blue: #37adff;
+    --dia-turquoise: #00c79a;
+    --dia-green: #51cd00;
+    --dia-yellow: #ffcb00;
+    --dia-orange: #ff9f00;
+    --dia-red: #ff613d;
+    --dia-pink: #ff4bda;
+    --dia-purple: #af51f5;
+
+    /* the space you're in tints the frame (JS/tabs_spaces.uc.js sets [dia-space-color]) */
+    &[dia-space-color="blue"]      { --dia-space-now: var(--dia-blue); }
+    &[dia-space-color="turquoise"] { --dia-space-now: var(--dia-turquoise); }
+    &[dia-space-color="green"]     { --dia-space-now: var(--dia-green); }
+    &[dia-space-color="yellow"]    { --dia-space-now: var(--dia-yellow); }
+    &[dia-space-color="orange"]    { --dia-space-now: var(--dia-orange); }
+    &[dia-space-color="red"]       { --dia-space-now: var(--dia-red); }
+    &[dia-space-color="pink"]      { --dia-space-now: var(--dia-pink); }
+    &[dia-space-color="purple"]    { --dia-space-now: var(--dia-purple); }
+
+    &[dia-space-color]:not([dia-space-color="toolbar"]) { --dia-space-amount: var(--dia-space-tint); }
+}
+
+/* The same for the dots in the tab bar, the menus and the command bar */
 .dia-space,
 .dia-space-colour,
 .urlbarView-favicon[data-color]
 {
     --space-color: color-mix(in srgb, currentColor 70%, transparent);
 
-    &[data-color="blue"]      { --space-color: #37adff; }
-    &[data-color="turquoise"] { --space-color: #00c79a; }
-    &[data-color="green"]     { --space-color: #51cd00; }
-    &[data-color="yellow"]    { --space-color: #ffcb00; }
-    &[data-color="orange"]    { --space-color: #ff9f00; }
-    &[data-color="red"]       { --space-color: #ff613d; }
-    &[data-color="pink"]      { --space-color: #ff4bda; }
-    &[data-color="purple"]    { --space-color: #af51f5; }
+    &[data-color="blue"]      { --space-color: var(--dia-blue); }
+    &[data-color="turquoise"] { --space-color: var(--dia-turquoise); }
+    &[data-color="green"]     { --space-color: var(--dia-green); }
+    &[data-color="yellow"]    { --space-color: var(--dia-yellow); }
+    &[data-color="orange"]    { --space-color: var(--dia-orange); }
+    &[data-color="red"]       { --space-color: var(--dia-red); }
+    &[data-color="pink"]      { --space-color: var(--dia-pink); }
+    &[data-color="purple"]    { --space-color: var(--dia-purple); }
 }

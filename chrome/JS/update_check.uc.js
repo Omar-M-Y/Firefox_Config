@@ -100,6 +100,7 @@
       yes("searchMode" in gURLBar, "gURLBar.searchMode is missing");
       fn(gURLBar, "startQuery");
     }],
+    ["Command bar: site search", "commandbar_sites.uc.js", () => provider("DiaCommandBarSites")],
     ["Command bar: tiles", "commandbar_tiles.uc.js", () => {
       provider("UrlbarProviderTopSites");
       yes(window.__diaCommandBarTiles, "the script stopped early");
@@ -107,12 +108,12 @@
     }],
     ["Address bar scrolling", "toolbar_scroll_tabs.uc.js", () => fn(gBrowser.tabContainer, "advanceSelectedTab")],
     ["Spaces", "tabs_spaces.uc.js", () => {
-      exists("dia-spaces", "dia-move-to-space");
+      exists("dia-spaces", "dia-move-to-space", "dia-site-space");
       yes($("dia-spaces").childElementCount, "there are no dots");
-      fn(gBrowser, "addTab", "hideTab", "showTab");
+      fn(gBrowser, "addTab", "hideTab", "showTab", "pinTab", "unpinTab");
+      fn(window.SessionStore, "getCustomTabValue", "setCustomTabValue", "deleteCustomTabValue");
     }],
     ["Sidebar resizing", "page_sidebar.uc.js", () => exists("sidebar-splitter", "sidebar-box")],
-    ["Menu animations", "panels_motion.uc.js", () => exists("appMenu-popup", "contentAreaContextMenu")],
     ["Small animations", "small_animations.uc.js", () => exists("star-button", "reload-button", "tabbrowser-tabpanels")],
     ["Split view", "split_shortcuts.uc.js", () => {
       fn(window.BrowserCommands, "addTabSplitView");
@@ -142,6 +143,10 @@
       exists("ctrlTab-panel", "ctrlTab-previews");
       yes(window.ctrlTab?.__dia, "Firefox's ctrlTab has changed");
     }],
+    ["Undo for closed tabs", "tabs_undo.uc.js", () => {
+      yes(window.__diaUndoTabs, "the script stopped early");
+      fn(window.SessionStore, "getClosedTabDataForWindow", "undoCloseById");
+    }],
     ["Tab sleep", "tabs_sleep.uc.js", () => fn(gBrowser, "discardBrowser")],
     ["Media player", "media_player.uc.js", () => {
       exists("dia-media");
@@ -152,6 +157,18 @@
       const { nsContextMenu } = ChromeUtils.importESModule("chrome://browser/content/nsContextMenu.sys.mjs");
       yes(nsContextMenu.prototype.__diaCleanCopy, "Copy Link isn't taken over");
       fn(gURLBar, "_getSelectedValueForClipboard");
+    }],
+    ["Download card", "downloads_card.uc.js", () => {
+      exists("dia-downloads");
+      yes(window.__diaDownloadCard, "it can't follow the downloads");
+      fn(window.DownloadsCommon, "openDownload");
+    }],
+    ["Screenshot card", "screenshots_card.uc.js", () => {
+      const { ScreenshotsUtils } = ChromeUtils.importESModule(
+        "moz-src:///browser/components/screenshots/ScreenshotsUtils.sys.mjs"
+      );
+      yes(window.diaScreenshotCard && ScreenshotsUtils.__diaCard, "the script stopped early");
+      fn(ScreenshotsUtils, "createCanvas", "fetchFullPageBounds", "fetchVisibleBounds", "closePanel", "closeOverlay", "exit");
     }],
     ["AI download names", "downloads_rename.uc.js", () => yes(window.__diaDownloadRename, "the script stopped early")],
     ["Extensions drawer", "toolbar_extensions.uc.js", () => {

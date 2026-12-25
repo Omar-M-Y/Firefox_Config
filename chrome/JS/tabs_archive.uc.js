@@ -16,7 +16,7 @@
 // ==/UserScript==
 
 (function () {
-  const { html, xul, addToTabMenu, addCommands, onShortcut, shortcutLabel, onClose, siteOf, pictureOfPage, isPrivate } = ChromeUtils.importESModule(
+  const { html, xul, addToTabMenu, addCommands, onShortcut, shortcutLabel, onClose, siteOf, pictureOfPage, isPrivate, closeQuietly } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -91,6 +91,7 @@
   function keep(tab) {
     return (
       tab.pinned ||
+      tab.getAttribute("dia-pin") == "away" || // pinned in another space (tabs_spaces.uc.js)
       tab.selected ||
       tab.multiselected ||
       tab.closing ||
@@ -121,7 +122,7 @@
       for (const tab of old) {
         if (!tab.isConnected || keep(tab)) continue; // picked or changed meanwhile
         try {
-          gBrowser.removeTab(tab, { animate: true, skipPermitUnload: false });
+          closeQuietly(tab, { animate: true, skipPermitUnload: false });
         } catch (e) {
           console.error("[auto-archive] couldn't close a tab:", e);
         }
@@ -262,7 +263,7 @@
     }
     await changeArchive(list => [...found, ...list]);
     for (const tab of tabs) {
-      if (tab.isConnected) gBrowser.removeTab(tab, { animate: true });
+      if (tab.isConnected) closeQuietly(tab, { animate: true });
     }
   }
 

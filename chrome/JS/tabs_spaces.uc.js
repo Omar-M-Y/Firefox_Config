@@ -11,7 +11,12 @@
 //                   space. Right-click a tab > "Move to space" to move it.
 //                 - Firefox's container menus only offer your spaces ("Open link in space"),
 //                   and go to the one you pick.
-//                 - Pinned tabs are shared by every space (Firefox can't hide them).
+//                 - Pinned tabs belong to their space too. Right-click one > "Show in every
+//                   space" to have it everywhere.
+//                 - Sites can have a space: right-click a tab > "Always open (site) in
+//                   (space)". From then on its links open there by themselves. The list is
+//                   under right-click on a dot, and in the "dia.spaces.sites" setting.
+//                 - The space's colour tints the frame: --dia-space-tint in settings.css.
 //                 - Opening a tab from another space (command bar search, Ctrl+Shift+T)
 //                   switches to that space.
 //                 The list is kept in the "dia.spaces" setting; which space each window is
@@ -19,7 +24,7 @@
 // ==/UserScript==
 
 (function () {
-  const { isMini, html, xul, addCommands, addToTabMenu, onShortcut, shortcutLabel, motionSpeed, readList, onClose } = ChromeUtils.importESModule(
+  const { isMini, isPrivate, html, xul, showMessage, siteOf, addCommands, addToTabMenu, onShortcut, shortcutLabel, motionSpeed, readList, onClose, closeQuietly } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -73,14 +78,54 @@
 
   const spaceById = id => spaces.find(s => s.id == id);
   // Which space a tab is in: its container's space, or Home for any other container.
-  // Pinned tabs belong to every space.
+  // null: a pinned tab that shows in every space.
   // A split's two tabs belong together, to the space of its first tab, so both stay
   // showing and moving between its sides doesn't jump between spaces
   const ownSpace = tab => (spaceById(tab.userContextId) ? tab.userContextId : HOME);
-  const spaceOf = tab => (tab.pinned ? null : ownSpace(tab.splitview?.tabs?.[0] ?? tab));
+  const spaceOf = tab => (isEverywhere(tab) ? null : ownSpace(tab.splitview?.tabs?.[0] ?? tab));
   // In a container that isn't a space (opened before the menus were limited to spaces,
   // or by an extension): it shows in Home, but with separate logins
   const isStray = tab => !!tab.userContextId && !spaceById(tab.userContextId);
+
+  // ---------- Pinned tabs ----------
+  // Firefox can't hide a pinned tab, and counts them to know where the others start. So
+  // when you leave a space its pinned tabs are really unpinned and hidden, marked "away",
+  // and pinned again when you come back. The mark is saved with the tab, so it survives a
+  // restart; [dia-pin] on the tab is a copy of it for the styles and the other scripts.
+
+  const pinMark = tab => SessionStore.getCustomTabValue(tab, "dia-pin"); // "", "away" or "everywhere"
+  const isEverywhere = tab => tab.pinned && pinMark(tab) == "everywhere";
+  function markPin(tab, mark) {
+    if (mark) SessionStore.setCustomTabValue(tab, "dia-pin", mark);
+    else SessionStore.deleteCustomTabValue(tab, "dia-pin");
+  }
+
+  let movingPins = false; // pinning and unpinning below isn't you doing it
+  function movePins(id) {
+    movingPins = true;
+    try {
+      const tabs = gBrowser.tabs.filter(t => !t.closing);
+      // Back to front: Firefox puts an unpinned tab before all the others
+      for (const tab of tabs.toReversed()) {
+        const using = tab.selected || tab.linkedBrowser?._sharingState?.webRTC?.sharing; // can't be hidden
+        if (!tab.pinned || isEverywhere(tab) || spaceOf(tab) == id || using) continue;
+        markPin(tab, "away");
+        gBrowser.unpinTab(tab);
+      }
+      for (const tab of tabs) {
+        if (pinMark(tab) != "away" || tab.pinned || spaceOf(tab) != id) continue;
+        markPin(tab, "");
+        gBrowser.pinTab(tab);
+      }
+      for (const tab of tabs) {
+        const mark = pinMark(tab);
+        if (mark) tab.setAttribute("dia-pin", mark);
+        else tab.removeAttribute("dia-pin");
+      }
+    } finally {
+      movingPins = false;
+    }
+  }
 
   // ---------- Showing one space ----------
 
@@ -91,6 +136,7 @@
   }
 
   function showOnly(id) {
+    movePins(id);
     for (const tab of gBrowser.tabs) {
       if (tab.pinned || tab.closing) continue;
       if (spaceOf(tab) == id) {
@@ -119,8 +165,8 @@
 
     // Land on the tab you used last in that space (or a new tab if it has none)
     let target = gBrowser.selectedTab;
-    if (target.pinned || spaceOf(target) != id) {
-      const own = gBrowser.tabs.filter(t => !t.pinned && !t.closing && spaceOf(t) == id);
+    if (spaceOf(target) != id) {
+      const own = gBrowser.tabs.filter(t => !t.closing && spaceOf(t) == id);
       target = own.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0] || newTabIn(id);
       if (target.hidden) gBrowser.showTab(target);
       gBrowser.selectedTab = target;
@@ -149,7 +195,9 @@
   const exactTab = (uri, params) => {
     exact = true;
     try {
-      return gBrowser.addTab(uri, params);
+      const tab = gBrowser.addTab(uri, params);
+      placed.set(tab, siteOf(uri));
+      return tab;
     } finally {
       exact = false;
     }
@@ -158,22 +206,108 @@
   gBrowser.addTab = function (uri, params = {}) {
     if (chosen) {
       const tab = addTab.call(this, uri, params);
+      placed.set(tab, siteOf(uri));
       setTimeout(() => {
         if (tab.isConnected && !tab.closing) gBrowser.selectedTab = tab; // and so to its space
       }, 0);
       return tab;
     }
-    if (
-      !exact &&
-      active != HOME &&
-      !params?.userContextId &&
-      !params?.skipLoad &&
-      !params?.createLazyBrowser
-    ) {
-      params = { ...params, userContextId: active };
+    if (!exact && !params?.skipLoad && !params?.createLazyBrowser) {
+      const wanted = params?.openWindowInfo ? null : spaceOfSite(uri);
+      if (wanted != null) {
+        params = { ...params, userContextId: wanted, triggeringPrincipal: principalIn(wanted, params?.triggeringPrincipal) };
+      } else if (active != HOME && !params?.userContextId) {
+        params = { ...params, userContextId: active };
+      }
     }
     return addTab.call(this, uri, params);
   };
+
+  // ---------- Sites that always open in one space ----------
+  // Two ways in: a new tab whose address is known goes there straight away (in addTab,
+  // above), and a page that starts loading in a tab of another space is stopped and opened
+  // in its own (watcher, below). Left alone:
+  //   - a tab you put somewhere yourself ("Move to space", "Open link in space")
+  //   - a tab already on that site: reloading, or the tabs that were open before
+  //   - redirects, forms and pop-ups, or signing in through another site would break
+
+  const SITES_PREF = "dia.spaces.sites"; // [{ site: "github.com", id: <space> }, ...]
+  const placed = new WeakMap(); // tab -> the site you put there yourself
+
+  const readSites = () => (isPrivate ? [] : readList(SITES_PREF).filter(entry => spaceById(entry.id)));
+  let sites = readSites();
+  const spaceOfSite = address => {
+    const site = sites.length ? siteOf(address) : "";
+    return site ? (sites.find(entry => entry.site == site)?.id ?? null) : null;
+  };
+  /** id: the space, or null for no space of its own */
+  function setSite(site, id) {
+    const others = readList(SITES_PREF).filter(entry => entry.site != site);
+    if (id != null) others.push({ site, id });
+    Services.prefs.setStringPref(SITES_PREF, JSON.stringify(others)); // tells every window
+  }
+
+  // The page that asked for the load, as the same page in another container
+  function principalIn(id, principal) {
+    if (!principal?.isContentPrincipal) return principal ?? system;
+    return Services.scriptSecurityManager.principalWithOA(principal, { ...principal.originAttributes, userContextId: id });
+  }
+
+  function onRequest(channel) {
+    const info = channel.loadInfo;
+    if (info?.externalContentPolicyType != Ci.nsIContentPolicy.TYPE_DOCUMENT) return;
+    const wanted = spaceOfSite(channel.URI);
+    if (wanted == null || info.redirectChain.length) return;
+    if (channel.QueryInterface(Ci.nsIHttpChannel).requestMethod != "GET") return;
+    const browser = info.targetBrowsingContext?.embedderElement;
+    if (browser?.ownerDocument != document || browser.browsingContext.opener) return;
+    const tab = gBrowser.getTabForBrowser(browser);
+    if (!tab || tab.splitview || tab.userContextId == wanted) return;
+    const site = siteOf(channel.URI);
+    if (placed.get(tab) == site || siteOf(browser.currentURI) == site) return;
+
+    channel.cancel(Cr.NS_BINDING_ABORTED);
+    const address = channel.URI.spec;
+    const options = {
+      userContextId: wanted,
+      triggeringPrincipal: principalIn(wanted, info.triggeringPrincipal),
+      referrerInfo: channel.referrerInfo,
+      skipAnimation: true,
+    };
+    setTimeout(() => openInItsSpace(tab, address, options), 0);
+  }
+
+  function openInItsSpace(from, address, options) {
+    const moved = exactTab(address, options);
+    const showing = from.isConnected && from.selected;
+    if (showing) gBrowser.selectedTab = moved; // and so to its space
+    else showMessage(`Opened in ${spaceById(options.userContextId)?.name}`);
+    if (!from.isConnected || from.closing) return;
+    // The tab it started in: closed if it was only opened for this, else back to its page
+    const browser = from.linkedBrowser;
+    const empty = /^about:(blank|newtab|home)$/.test(browser.currentURI.spec) && !browser.canGoBack;
+    if (empty && !from.pinned) closeQuietly(from, { animate: false });
+    else browser.userTypedValue = null;
+  }
+
+  const watcher = {
+    observe(channel) {
+      try {
+        if (channel instanceof Ci.nsIChannel) onRequest(channel);
+      } catch (e) {
+        console.error("[Spaces] couldn't check a page's space:", e);
+      }
+    },
+  };
+  let watching = false;
+  function watchSites() {
+    sites = readSites();
+    if (watching == sites.length > 0) return;
+    watching = !watching;
+    if (watching) Services.obs.addObserver(watcher, "http-on-modify-request");
+    else Services.obs.removeObserver(watcher, "http-on-modify-request");
+  }
+  watchSites();
 
   // ---------- Firefox's container menus ----------
   // Right-click a link or bookmark, the + button's menu, File > New ...: Firefox lists
@@ -263,7 +397,13 @@
 
   gBrowser.tabContainer.addEventListener("TabUnpinned", event => {
     const tab = event.target;
-    if (!tab.selected && spaceOf(tab) != active) gBrowser.hideTab(tab, "dia-spaces");
+    if (movingPins) return;
+    // Unpinned by you: an ordinary tab of its space again
+    markPin(tab, "");
+    tab.removeAttribute("dia-pin");
+    if (spaceOf(tab) == active) return;
+    if (tab.selected) switchTo(spaceOf(tab));
+    else gBrowser.hideTab(tab, "dia-spaces");
   });
 
   // ---------- The dots ----------
@@ -320,7 +460,7 @@
     const wanted = spaces.map((space, i) => {
       const dot = dotFor(space);
       dot.dataset.color = space.color;
-      const count = gBrowser.tabs.filter(t => !t.pinned && spaceOf(t) == space.id).length;
+      const count = gBrowser.tabs.filter(t => !t.closing && spaceOf(t) == space.id).length;
       dot.setAttribute(
         "title",
         `${space.name}${i < 9 ? `  (${shortcutLabel(SHORTCUT(i + 1))})` : ""}\n${count} tab${count == 1 ? "" : "s"} · right-click for options`
@@ -416,7 +556,7 @@
   let menuSpace = null;
 
   function menuItem(label, onCommand, parent = menu) {
-    const item = xul("menuitem", { label, oncommand: onCommand });
+    const item = xul("menuitem", onCommand ? { label, oncommand: onCommand } : { label });
     parent.append(item);
     return item;
   }
@@ -443,10 +583,24 @@
     item.classList.add("dia-space-colour");
   }
 
+  const sitesPopup = xul("menupopup", {
+    onpopupshowing() {
+      const own = sites.filter(entry => entry.id == menuSpace?.id);
+      sitesPopup.replaceChildren();
+      for (const { site } of own) {
+        // unticking it takes it off the list
+        menuItem(site, () => setSite(site, null), sitesPopup).setAttribute("type", "checkbox");
+        sitesPopup.lastChild.setAttribute("checked", "true");
+      }
+      if (!own.length) menuItem("None yet: right-click a tab to add its site", null, sitesPopup).disabled = true;
+    },
+  });
+  menu.append(xul("menu", { id: "dia-space-sites", label: "Sites that open here" }, sitesPopup));
+
   menu.append(xul("menuseparator"));
   const deleteItem = menuItem("Delete space…", () => {
     const space = menuSpace;
-    const tabs = gBrowser.tabs.filter(t => !t.pinned && t.userContextId == space.id);
+    const tabs = gBrowser.tabs.filter(t => t.userContextId == space.id);
     const ok = Services.prompt.confirm(
       window,
       "Delete space",
@@ -454,7 +608,8 @@
     );
     if (!ok) return;
     if (active == space.id) switchTo(HOME);
-    if (tabs.length) gBrowser.removeTabs(tabs, { animate: false });
+    for (const entry of sites.filter(s => s.id == space.id)) setSite(entry.site, null);
+    for (const tab of tabs) closeQuietly(tab, { animate: false });
     spaces = spaces.filter(s => s !== space);
     saveSpaces(spaces);
     CIS.remove(space.id);
@@ -498,15 +653,16 @@
   function moveTabs(tabs, id) {
     let last = null;
     for (const tab of tabs) {
-      if (tab.pinned || (spaceOf(tab) == id && !isStray(tab))) continue;
+      if (isEverywhere(tab) || (spaceOf(tab) == id && !isStray(tab))) continue;
       const browser = tab.linkedBrowser;
       const moved = exactTab(browser.currentURI.spec, {
         userContextId: id,
         triggeringPrincipal: system,
-        index: tab._tPos + 1,
+        ...(tab.pinned ? {} : { index: tab._tPos + 1 }),
         skipAnimation: true,
       });
-      gBrowser.removeTab(tab, { animate: false });
+      if (tab.pinned) gBrowser.pinTab(moved);
+      closeQuietly(tab, { animate: false });
       last = moved;
     }
     if (last) {
@@ -519,13 +675,43 @@
   if (tabMenu) {
     const movePopup = xul("menupopup");
     const moveMenu = xul("menu", { id: "dia-move-to-space", label: "Move to space" }, movePopup);
-    addToTabMenu(moveMenu);
+    const everywhereItem = menuItem("Show in every space", () => {
+      markPin(menuTab, isEverywhere(menuTab) ? "" : "everywhere");
+      // no longer everywhere, and it's from another space: there it goes
+      if (menuTab.selected && !isEverywhere(menuTab) && spaceOf(menuTab) != active) switchTo(spaceOf(menuTab));
+      else showOnly(active);
+      render();
+    });
+    everywhereItem.id = "dia-pin-everywhere";
+    everywhereItem.setAttribute("type", "checkbox");
+
+    let menuSite = "";
+    const siteItem = menuItem("", () => {
+      const space = ownSpace(menuTab);
+      setSite(menuSite, spaceOfSite(menuTab.linkedBrowser.currentURI) == space ? null : space);
+    });
+    siteItem.id = "dia-site-space";
+    siteItem.setAttribute("type", "checkbox");
+
+    addToTabMenu(moveMenu, everywhereItem, siteItem);
 
     let menuTab = null;
     tabMenu.addEventListener("popupshowing", event => {
       if (event.target != tabMenu) return;
       menuTab = TabContextMenu.contextTab;
-      moveMenu.hidden = !menuTab || menuTab.pinned || (spaces.length < 2 && !isStray(menuTab));
+
+      everywhereItem.hidden = !menuTab?.pinned || spaces.length < 2;
+      everywhereItem.toggleAttribute("checked", !everywhereItem.hidden && isEverywhere(menuTab));
+
+      menuSite = menuTab && !isPrivate ? siteOf(menuTab.linkedBrowser.currentURI) : "";
+      siteItem.hidden = !menuSite || spaces.length < 2 || isStray(menuTab);
+      if (!siteItem.hidden) {
+        const space = spaceById(ownSpace(menuTab));
+        siteItem.setAttribute("label", `Always open ${menuSite} in ${space.name}`);
+        siteItem.toggleAttribute("checked", spaceOfSite(menuTab.linkedBrowser.currentURI) == space.id);
+      }
+
+      moveMenu.hidden = !menuTab || isEverywhere(menuTab) || (spaces.length < 2 && !isStray(menuTab));
       if (moveMenu.hidden) return;
       const here = spaceOf(menuTab);
       movePopup.replaceChildren();
@@ -544,6 +730,7 @@
 
   function refresh() {
     spaces = readSpaces();
+    watchSites();
     if (!spaceById(active)) switchTo(HOME, { force: true });
     else {
       showOnly(active);
@@ -551,12 +738,13 @@
     }
   }
   const observer = { observe: refresh };
-  Services.prefs.addObserver(PREF, observer);
+  Services.prefs.addObserver(PREF, observer); // also hears about dia.spaces.sites
   const topics = ["contextual-identity-updated", "contextual-identity-deleted"];
   for (const topic of topics) Services.obs.addObserver(observer, topic);
   onClose(() => {
     Services.prefs.removeObserver(PREF, observer);
     for (const topic of topics) Services.obs.removeObserver(observer, topic);
+    if (watching) Services.obs.removeObserver(watcher, "http-on-modify-request");
   });
 
   // Tab counts in the tooltips

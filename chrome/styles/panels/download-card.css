@@ -1,0 +1,161 @@
+/* ==================== Download card ====================
+   One small card per download in the bottom corner of the page (JS/downloads_card.uc.js).
+   Its [state] is running, done, failed or blocked. Width: --dia-download-width in
+   settings.css. */
+#dia-downloads
+{
+    position: fixed;
+    inset: auto calc(var(--dia-frame-gap) + 12px) calc(var(--dia-frame-gap) + 12px) auto;
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: var(--dia-download-width);
+    pointer-events: none; /* only the cards themselves take clicks */
+
+    /* out of the way of full-screen videos */
+    :root[inDOMFullscreen] & { display: none; }
+}
+
+.dia-download
+{
+    position: relative;
+    display: grid;
+    grid-template-columns: 32px 1fr 22px;
+    gap: 10px;
+    align-items: center;
+    padding: 12px;
+    overflow: clip;
+    border: 1px solid var(--dia-glass-edge);
+    border-radius: var(--dia-radius);
+    background-color: var(--dia-glass);
+    backdrop-filter: var(--dia-glass-filter);
+    box-shadow: var(--dia-shadow-popup);
+    color: var(--dia-glass-text);
+    font: menu;
+    font-size: var(--dia-text-normal);
+    pointer-events: auto;
+    transition: opacity var(--dur-micro) var(--ease-micro), translate var(--dur-panel) var(--spring-settle);
+
+    @starting-style
+    {
+        opacity: 0;
+        translate: 0 16px;
+    }
+
+    &[closing]
+    {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    /* a finished file can be dragged out */
+    &[draggable="true"] { cursor: grab; }
+
+    /* three at most, the newest */
+    &:nth-last-child(n + 4) { display: none; }
+}
+
+.dia-download-icon
+{
+    width: 32px;
+    height: 32px;
+}
+
+.dia-download-text
+{
+    min-width: 0;
+
+    > div
+    {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
+
+.dia-download-name { font-weight: 600; }
+
+.dia-download-status
+{
+    margin-top: 2px;
+    font-size: var(--dia-text-small);
+    opacity: 0.65;
+}
+
+/* ---------- Buttons ---------- */
+
+.dia-download button
+{
+    appearance: none;
+    margin: 0;
+    border: none;
+    border-radius: var(--dia-radius);
+    background-color: var(--dia-fill-rest);
+    color: inherit;
+    font: inherit;
+    cursor: default;
+    transition: background-color var(--dur-micro) var(--ease-micro), opacity var(--dur-micro) var(--ease-micro);
+
+    &:hover { background-color: var(--dia-fill-hover); }
+    &:hover:active { background-color: var(--dia-fill-press); }
+    &:focus-visible { outline: 2px solid var(--dia-accent); outline-offset: -2px; }
+}
+
+.dia-download-buttons
+{
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 6px;
+
+    > button
+    {
+        flex: 1;
+        padding: 6px 10px;
+        font-weight: 600;
+    }
+}
+
+/* The cross, shown under the mouse */
+.dia-download > .dia-download-hide
+{
+    align-self: start;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    background: url("../icons/x.svg") center / 14px no-repeat;
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
+    opacity: 0;
+
+    .dia-download:hover > &,
+    &:focus-visible { opacity: 0.8; }
+}
+
+/* ---------- How far it is ----------
+   A thin line along the bottom, in the accent colour */
+.dia-download-progress
+{
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background-color: var(--dia-accent);
+    scale: var(--progress, 0) 1;
+    transform-origin: 0 50%;
+    transition: scale var(--dur-panel) linear, opacity var(--dur-panel) var(--ease-micro);
+
+    .dia-download:not([state="running"]) > & { opacity: 0; }
+
+    /* the site didn't say how big it is: a gentle pulse instead */
+    .dia-download[unknown-size] > &
+    {
+        scale: 1;
+        animation: dia-download-pulse 1.4s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes dia-download-pulse
+{
+    from { opacity: 0.25; }
+    to { opacity: 1; }
+}

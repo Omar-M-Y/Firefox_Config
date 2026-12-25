@@ -46,6 +46,7 @@
     return (
       !tab.selected &&
       !tab.pinned &&
+      tab.getAttribute("dia-pin") != "away" && // pinned in another space (tabs_spaces.uc.js)
       !tab.closing &&
       !tab.hasAttribute("pending") && // already asleep (or never loaded)
       tab.linkedBrowser?.isConnected &&

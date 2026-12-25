@@ -16,7 +16,7 @@
 // ==/UserScript==
 
 (function () {
-  const { addResultSource } = ChromeUtils.importESModule(
+  const { addResultSource, webSearchRow } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -29,9 +29,6 @@
 
   const { UrlbarProvider } = ChromeUtils.importESModule(
     "moz-src:///browser/components/urlbar/UrlbarUtils.sys.mjs"
-  );
-  const { UrlbarSearchUtils } = ChromeUtils.importESModule(
-    "moz-src:///browser/components/urlbar/UrlbarSearchUtils.sys.mjs"
   );
   const { UrlbarResult } = ChromeUtils.importESModule(
     "chrome://browser/content/urlbar/UrlbarResult.mjs"
@@ -160,20 +157,10 @@
         matches = matches.slice(1);
         // Firefox drops its own search row when something else is first: keep one, so
         // the word can still be searched for
-        const engine = UrlbarSearchUtils.getDefaultEngine(queryContext.isPrivate);
-        if (engine) {
-          addCallback(this, new UrlbarResult({
-            type: UrlbarShared.RESULT_TYPE.SEARCH,
-            source: SOURCE.SEARCH,
-            suggestedIndex: index++,
-            hideRowLabel: true, // no "Google suggestions" heading over it
-            payload: {
-              engine: engine.name,
-              icon: UrlbarShared.ICON.SEARCH_GLASS,
-              query: queryContext.searchString.trim(),
-              title: queryContext.searchString.trim(),
-            },
-          }));
+        const webSearch = webSearchRow(queryContext, index);
+        if (webSearch) {
+          addCallback(this, webSearch);
+          index++;
         }
       }
       if (!inActions) matches = matches.slice(0, MAX_LISTED);

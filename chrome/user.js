@@ -18,12 +18,22 @@ user_pref("dia.sleep.minutes", 30);
 // Tabs unused for this many hours close and go to the Archive. 0: never
 user_pref("dia.archive.hours", 12);
 
+// "Tab closed, Undo" shows for this many seconds after you close a tab. 0: never
+user_pref("dia.tabs.undo-seconds", 5);
+
 // The media player leaves the toolbar after this many minutes paused. 0: never
 user_pref("dia.media.minutes", 5);
 
 // AI names for downloads, from a model on this computer.
 // "messy": only code-like names, "all": every download, "off": never
 user_pref("dia.downloads.ai-rename", "messy");
+
+// The download card stays this many seconds after a download is done, and the screenshot
+// card after you've copied or saved the picture
+user_pref("dia.downloads.card-seconds", 8);
+// It replaces Firefox's own downloads panel, which would open at every download. If you turn
+// the card off (JS/downloads_card.uc.js), set this to true
+user_pref("browser.download.alwaysOpenPanel", false);
 
 // Ctrl+Tab shows your last used tabs as pictures. false: plain Ctrl+Tab, left to right
 user_pref("browser.ctrlTab.sortByRecentlyUsed", true);
@@ -85,7 +95,7 @@ user_pref("browser.sessionstore.max_tabs_undo", 50);
 // loading screen
 user_pref("browser.startup.preXulSkeletonUI", false);
 
-// Windows blurs what's behind Ctrl+Tab and tab previews. 0: solid
+// Windows blurs what's behind menus and panels. 0: solid menus
 user_pref("widget.windows.mica.popups", 1);
 
 // No sliding from Firefox when the sidebar opens, because that resizes the page. It floats

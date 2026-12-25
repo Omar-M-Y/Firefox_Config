@@ -14,6 +14,9 @@
 // ==/UserScript==
 
 (function () {
+  const { cssTime, cssValue } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/helpers.sys.mjs"
+  ).helpersFor(window);
   const switcher = window.ctrlTab;
   if (!switcher || !window.gBrowser) return;
   for (const name of ["open", "_openPanel", "updatePreviews", "updatePreview", "showAllTabs"]) {
@@ -85,6 +88,22 @@
     }
     return undefined;
   };
+
+  // It grows a little from its middle as it opens. Set to the start before it's on screen,
+  // so it isn't seen whole first
+  let growing = null;
+  switcher.panel.addEventListener("popupshowing", event => {
+    growing?.cancel();
+    growing = null;
+    const duration = cssTime("--dur-panel");
+    if (event.target != switcher.panel || !duration || window.gReduceMotion) return;
+    growing = document.getElementById("ctrlTab-previews").animate(
+      [{ scale: 0.97, opacity: 0 }, { opacity: 1, offset: 0.4 }, { scale: 1, opacity: 1 }],
+      { duration, easing: cssValue("--spring-snappy") || "ease-out", fill: "backwards" }
+    );
+    growing.pause();
+  });
+  switcher.panel.addEventListener("popupshown", () => growing?.play());
 
   switcher.__dia = true; // for update_check.uc.js
 })();

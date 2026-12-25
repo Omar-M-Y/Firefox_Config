@@ -1,8 +1,8 @@
-/* ==================== "Link copied" ====================
-   The small message at the top of the page after Ctrl+Shift+C. Shown by
-   links_copy.uc.js, with [show]. */
+/* ==================== Small messages ====================
+   "Link copied" (links_copy.uc.js) and "Opened in Work" (tabs_spaces.uc.js), at the top of
+   the page. Shown with [show] by showMessage() in JS/lib/helpers.sys.mjs. */
 
-#dia-copied
+#dia-message
 {
     position: fixed;
     z-index: 1000;

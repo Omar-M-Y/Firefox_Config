@@ -52,7 +52,8 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 |---|---|
 | Command bar | `Ctrl+T` or +; `Ctrl+L` edits the current address. `@t` `@b` `@h` `@a` and a space search only tabs, bookmarks, history or actions. Type a command, such as "split" or "tidy tabs", to run it |
 | Command bar tiles | The empty command bar shows your 8 most used sites as tiles, other pages below. Down and Left/Right to reach them; right-click a tile to keep it first or take it off; `show hidden tiles` brings them back |
-| Spaces | Dots at the left of the tab bar, with the tab number by the window buttons (`dia.spaces.place` = `toolbar` or `right` moves them); `Ctrl+Alt+1`-`9`. + adds one, right-click a dot to edit it |
+| Site search | In the command bar, a short word, a space and your search: `yt cats` (YouTube), `gh` (GitHub), `amz` (Amazon), `eb` (eBay), `rd` (Reddit), `wiki`, `maps`, `img`. The list is at the top of `chrome/JS/commandbar_sites.uc.js` |
+| Spaces | Dots at the left of the tab bar, with the tab number by the window buttons (`dia.spaces.place` = `toolbar` or `right` moves them); `Ctrl+Alt+1`-`9`. + adds one, right-click a dot to edit it. Each space has its own pinned tabs (right-click a pin to keep it in every space), and a site can always open in one (right-click its tab) |
 | Split view | `Ctrl+Shift+=` split, `Ctrl+Shift+-` unsplit, `Ctrl+Shift+\` swap, `Ctrl+Alt+Left/Right` change side. Each side has its own toolbar in its page's colour |
 | Glance | `Alt`+click a link to preview it (`Option` on a Mac) |
 | Little Firefox | `Ctrl+Alt+N` (`Cmd+Option+N`); links from other apps open in it. `Ctrl+O` moves the page to the main window. Its address bar shows only the security icon |
@@ -62,14 +63,19 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Tab sleep | Tabs unused for 30 minutes are unloaded and fade; click to wake |
 | Copy link | `Ctrl+Shift+C` (`Cmd+Shift+C`), without tracking junk |
 | Media player | Right of the address bar while something plays; hover for the big one, a card in the colours of the artwork; middle-click to pause and remove it. Goes by itself after 5 minutes paused |
+| Download card | A card in the corner while something downloads, with buttons to open it or show its folder; drag the finished file out of it into an email, upload box or folder |
+| Screenshot card | `Ctrl+Shift+S`: the picture lands in a card with copy, save and open; drag a saved one out of it |
+| Undo for closed tabs | "Tab closed, Undo" at the top of the page for 5 seconds; `Ctrl+Shift+T` still works after that |
+| Find bar | `Ctrl+F` is a small pill over the page, which doesn't move; hover for the options |
+| Reading mode | Firefox's reading mode in the same style |
 | AI download names | Messy file names are tidied by a local model |
 | Simple address | The address bar shows only the site's name, centred; hover for the full address |
 | Address bar scrolling | Scroll over the address bar to change tab |
 | Address bar icons | Only show when you hover over the address bar; warnings always show |
 | Settings pages | `about:preferences` and `about:addons` in the same greys |
 | Ctrl+Tab switcher | Hold Ctrl and press Tab: your last used tabs as a row of page pictures; a quick press flips to the last tab |
-| Glass | The command bar, Ctrl+Tab and tab previews are see-through and blurred (the last two: Windows 11 only, with Transparency effects on). Menus and panels are solid |
-| Animations | Tabs and the sidebar are bouncy; menus and lists roll down from the top. `--dia-motion` in `settings.css` is the speed of all of them (0 = off) |
+| Glass | The command bar, menus, panels, Ctrl+Tab and tab previews are see-through and blurred, in the tab's colour (all but the command bar: Windows 11 only, with Transparency effects on) |
+| Animations | Tabs and the sidebar are bouncy; menus open at once. `--dia-motion` in `settings.css` is the speed of all of them (0 = off) |
 | Accent colour | Follows the site you're on, taken from its icon |
 | Floating sidebar | Firefox's sidebar as cards over the page, which never moves or resizes |
 | Tab sound icon | Three small bars while a tab plays; click to mute |

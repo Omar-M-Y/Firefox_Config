@@ -175,9 +175,9 @@ menuitem.dia-space-colour
 }
 
 /* ---------- Switching ----------
-   The tabs slide in from the side you moved towards. (The chip of a group lists its own
+   The tabs slide in from the side you moved towards, except pinned ones that every space shows. (The chip of a group lists its own
    animation first, so that one doesn't play again.) */
-#tabbrowser-tabs[dia-space-slide="next"] .tabbrowser-tab:not([pinned], [hidden])
+#tabbrowser-tabs[dia-space-slide="next"] .tabbrowser-tab:not([hidden], [dia-pin="everywhere"])
 {
     animation: dia-space-in-next var(--dur-panel) var(--spring-snappy);
 }
@@ -188,7 +188,7 @@ menuitem.dia-space-colour
                dia-space-in-next var(--dur-panel) var(--spring-snappy);
 }
 
-#tabbrowser-tabs[dia-space-slide="previous"] .tabbrowser-tab:not([pinned], [hidden])
+#tabbrowser-tabs[dia-space-slide="previous"] .tabbrowser-tab:not([hidden], [dia-pin="everywhere"])
 {
     animation: dia-space-in-previous var(--dur-panel) var(--spring-snappy);
 }

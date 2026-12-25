@@ -3,7 +3,7 @@
 
      hovering, pressing, fading, closing     --dur-micro   --ease-micro
      the command bar, the address bar        --dur-ui      --spring-settle
-     menus, panels and lists, rolling down   --dia-menu-time  --spring-settle
+     the lists under the bars, rolling down  --dia-menu-time  --spring-settle
      split view, Glance, bigger things       --dur-panel   --spring-snappy
 
    Only things on top of the page move, never the page itself: resizing a page while it

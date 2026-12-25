@@ -23,17 +23,22 @@ Copy the `chrome` folder somewhere before a big change. That's all a backup need
 | Width of a tab | `--dia-tab-width` |
 | Frame round the page | `--dia-frame-gap` |
 | How see-through the command bar and cards are | `--dia-glass-opacity` |
+| How see-through menus are | `--dia-menu-opacity` |
 | One fixed accent colour instead of the site's | `--dia-accent` |
 | Size of the command bar | `--commandbar-width` |
 | Size of the media player | `--dia-media-size`, `--dia-media-card-width` |
 
-**How long before a tab sleeps, is archived, or the media player goes away:** the top half of `user.js`.
+**The colour of a space in the frame:** `--dia-space-tint` in `styles/settings.css`, 0% for none.
+
+**How long before a tab sleeps, is archived, or the media player, download and screenshot cards or "Tab closed, Undo" go away:** the top half of `user.js`.
 
 **A keyboard shortcut:** near the top of its script, for example `const SHORTCUT = "Ctrl+Alt+A";` in `JS/tabs_archive.uc.js`. Menus show the new one by themselves. Use letters, numbers, `-`, `=`, `Left` or `Right`, with `Ctrl` and `Alt` or `Shift` (on a Mac they become Cmd and Option).
 
 **An icon:** replace its file in `styles/icons/` with another `.svg` of the same name. Icons from [lucide.dev](https://lucide.dev) match. In the new file, change `stroke="currentColor"` to `stroke="context-fill" stroke-opacity="context-fill-opacity"` like the others have, or it won't follow the toolbar's colour.
 
 **Which tracking bits are cut from copied links:** the two lists at the top of `JS/lib/clean_links.sys.mjs`.
+
+**The sites you can search from the command bar (`yt cats`):** the list at the top of `JS/commandbar_sites.uc.js`. It says how to add one.
 
 **The names you type for a command:** `words:` in the script of that feature.
 
@@ -55,7 +60,7 @@ Copy the `chrome` folder somewhere before a big change. That's all a backup need
 ```
 chrome/
   userChrome.css       start of all the styles for Firefox's window
-  userContent.css      the same for pages inside a tab (Settings, PDFs)
+  userContent.css      the same for pages inside a tab (Settings, PDFs, reading mode)
   user.js              Firefox settings
   styles/
     settings.css       every value worth changing
@@ -64,10 +69,10 @@ chrome/
     toolbar/           frame, buttons, address bar
     command-bar/       the bar from + or Ctrl+T
     media/             the media player
-    page/              round the page: sidebar, split view, Glance, loading line
-    panels/            menus, Archive, extensions, tab preview, Ctrl+Tab
+    page/              round the page: find bar, undo, sidebar, split view, Glance, loading line
+    panels/            menus, Archive, extensions, downloads, screenshots, tab preview, Ctrl+Tab
     windows/           Little Firefox, loading screen
-    firefox-pages/     Settings, Add-ons, PDF viewer
+    firefox-pages/     Settings, Add-ons, reading mode, PDF viewer
     icons/             the toolbar icons
   JS/                  one script per feature
     lib/               code that several scripts share
@@ -85,17 +90,19 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `commandbar` | + and Ctrl+T open the command bar; Ctrl+L edits the address in it | `command-bar/bar.css` |
 | `commandbar_commands` | Commands you can type | `command-bar/commands.css` |
 | `commandbar_scopes` | `@t` `@b` `@h` `@a` | `command-bar/scopes.css` |
+| `commandbar_sites` | `yt cats`: searches a site directly | |
 | `commandbar_tabs` | Finds your open tabs | |
 | `commandbar_tiles` | Tiles for your most used sites | `command-bar/tiles.css` |
+| `downloads_card` | The card in the corner while something downloads; drag the finished file out of it | `panels/download-card.css` |
 | `downloads_rename` | AI names for downloads | |
 | `links_clean` | Copied links lose their tracking junk | |
-| `links_copy` | Ctrl+Shift+C copies the page's link | `page/copied-message.css` |
+| `links_copy` | Ctrl+Shift+C copies the page's link | `page/message.css` |
 | `media_player` | The media player | `media/` |
 | `page_accent` | Takes the accent colour from the site's icon | `base/colours.css` |
 | `page_glance` | Alt+click: a quick look at a link | `page/glance.css` |
 | `page_loading_line` | The line while a page loads | `page/loading-line.css` |
 | `page_sidebar` | Lets you drag the floating sidebar's edge | `page/sidebar.css` |
-| `panels_motion` | Menus and panels roll down from the top | |
+| `screenshots_card` | The card after a screenshot (Ctrl+Shift+S); drag a saved one out of it | `panels/screenshot-card.css` |
 | `small_animations` | The bookmark star's pop, split view settling in | |
 | `split_shortcuts` | Ctrl+Shift+= and friends | |
 | `split_toolbars` | A toolbar on each side of a split | `page/split-view.css` |
@@ -103,9 +110,10 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `tabs_counter` | Keeps the tab counter in its place | `tabs/counter.css` |
 | `tabs_groups` | New tabs join the group you're in | `tabs/groups.css` |
 | `tabs_sleep` | Puts unused tabs to sleep | `tabs/faded.css` |
-| `tabs_spaces` | Spaces | `tabs/spaces.css` |
+| `tabs_spaces` | Spaces: their tabs, pinned tabs and sites | `tabs/spaces.css` |
 | `tabs_switcher` | Ctrl+Tab with pictures | `panels/tab-switcher.css` |
 | `tabs_tidy` | Sorts tabs into groups with AI; Ctrl+Alt+G | |
+| `tabs_undo` | "Tab closed, Undo" for a few seconds | `page/undo.css` |
 | `toolbar_extensions` | Keeps extensions in the puzzle button | `panels/extensions.css` |
 | `toolbar_scroll_tabs` | Scroll on the address bar to switch tabs | |
 | `toolbar_site_name` | Only the site's name in the address bar | `toolbar/address-bar-name.css` |

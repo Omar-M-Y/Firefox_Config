@@ -10,7 +10,7 @@
 // ==/UserScript==
 
 (function () {
-  const { html, isMini, siteOf, onClose } = ChromeUtils.importESModule(
+  const { html, isMini, siteOf, pageAddress, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -68,7 +68,7 @@
     }
 
     function update() {
-      const host = siteOf(gBrowser.currentURI);
+      const host = siteOf(pageAddress(gBrowser.selectedBrowser));
       if (label.textContent !== host) label.textContent = host;
       // Coming from a page without a site: place the name afresh, so it doesn't slide in
       if (host && !urlbar.hasAttribute("dia-site")) last = null;

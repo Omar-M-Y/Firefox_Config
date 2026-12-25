@@ -85,6 +85,27 @@
       }
     }
 
+    // Switching tabs takes Firefox a moment, and then it moves the focus to the page. A bar
+    // opened before that would lose the focus and close again, so wait for the switch to
+    // finish: mostly a few hundredths of a second. Asking again meanwhile calls it off.
+    const LONGEST_WAIT_MS = 1000;
+    let waiting = null;
+    function onceSwitched(run) {
+      if (waiting) {
+        clearTimeout(waiting);
+        waiting = null;
+        return;
+      }
+      const started = performance.now();
+      const look = () => {
+        waiting = null;
+        const switching = !gBrowser.selectedTab.hasAttribute("visuallyselected");
+        if (switching && performance.now() - started < LONGEST_WAIT_MS) waiting = setTimeout(look, 10);
+        else run();
+      };
+      look();
+    }
+
     const hasFocus = () => urlbar.focused ?? document.activeElement === urlbar.inputField;
 
     // The + button, Ctrl+T and double-clicking the tab strip all call this.
@@ -99,24 +120,28 @@
         dismiss();
         return;
       }
+      onceSwitched(() => openForNewTab(options));
+    };
+    function openForNewTab(options) {
       // Never leave you without a tab: if the bar fails to open or doesn't get
       // focus, undo it and open a normal tab instead.
       const fallBack = (error) => {
         if (error) console.error("[command bar] couldn't open, using a normal tab:", error);
         try { close(); } catch (e) {}
-        return originalOpenTab(options);
+        originalOpenTab(options);
       };
       try {
         open();
       } catch (error) {
-        return fallBack(error);
+        fallBack(error);
+        return;
       }
       setTimeout(() => {
         if (isOpen && !hasFocus()) {
           fallBack(new Error("address bar didn't take focus"));
         }
       }, 150);
-    };
+    }
     commands.__commandBarWrapped = true;
 
     // Close without opening anything and put the page's address back
@@ -146,13 +171,15 @@
           dismiss();
           return;
         }
-        try {
-          openEdit(event);
-        } catch (error) {
-          console.error("[command bar] Ctrl+L: couldn't open, using the normal address bar:", error);
-          try { close(); } catch (e) {}
-          originalOpenLocation(event);
-        }
+        onceSwitched(() => {
+          try {
+            openEdit(event);
+          } catch (error) {
+            console.error("[command bar] Ctrl+L: couldn't open, using the normal address bar:", error);
+            try { close(); } catch (e) {}
+            originalOpenLocation(event);
+          }
+        });
       };
       openLocation.__commandBar = true;
       window.openLocation = openLocation;

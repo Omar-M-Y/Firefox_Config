@@ -1,0 +1,227 @@
+/* ==================== Reading mode ====================
+   The clean view of an article (F9, or the page icon in the address bar): calm greys, a
+   bigger title, soft corners, and its buttons in a glass pill at the side.
+
+   What you pick in its own menus still counts: text size, font, width, spacing, and the
+   sepia, grey, contrast and custom colours. The buttons and menus take their colours from
+   whichever of those is on. */
+@-moz-document url-prefix("about:reader")
+{
+@media not ((prefers-contrast) or (forced-colors))
+{
+    body.light
+    {
+        --main-background: #fafafb !important;
+        --main-foreground: #1d1d20 !important;
+    }
+
+    body.dark
+    {
+        --main-background: #18181b !important; /* like Settings and Add-ons */
+        --main-foreground: #e4e4e8 !important;
+    }
+
+    /* ---------- Shared colours ----------
+       Everything is the text colour, more or less see-through */
+    body
+    {
+        --dia-read-quiet: color-mix(in srgb, var(--main-foreground) 62%, var(--main-background));
+        --dia-read-line: color-mix(in srgb, var(--main-foreground) 12%, transparent);
+        --dia-read-tint: color-mix(in srgb, var(--main-foreground) 6%, transparent);
+        --dia-read-hover: color-mix(in srgb, var(--main-foreground) 11%, transparent);
+        --dia-read-press: color-mix(in srgb, var(--main-foreground) 18%, transparent);
+        --dia-read-glass: color-mix(in srgb, color-mix(in srgb, var(--main-foreground) 5%, var(--main-background)) 88%, transparent);
+        --dia-read-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+
+        /* the same, under the names Firefox uses */
+        --border-radius-small: var(--dia-radius) !important;
+        --primary-color: var(--main-foreground) !important;
+        --icon-fill: var(--main-foreground) !important;
+        --icon-disabled-fill: color-mix(in srgb, var(--main-foreground) 40%, transparent) !important;
+        --toolbar-button-background-hover: var(--dia-read-hover) !important;
+        --toolbar-button-background-active: var(--dia-read-press) !important;
+        --tooltip-background: color-mix(in srgb, var(--main-foreground) 10%, var(--main-background)) !important;
+        --tooltip-foreground: var(--main-foreground) !important;
+        --popup-background: var(--dia-read-glass) !important;
+        --popup-foreground: var(--main-foreground) !important;
+        --popup-border: var(--dia-read-line) !important;
+        --popup-line: var(--dia-read-line) !important;
+        --popup-button-background: var(--dia-read-tint) !important;
+        --popup-button-background-hover: var(--dia-read-hover) !important;
+        --popup-button-background-active: var(--dia-read-press) !important;
+        --popup-button-foreground: var(--main-foreground) !important;
+        --popup-button-foreground-hover: var(--main-foreground) !important;
+        --popup-button-selected-foreground: var(--main-background) !important;
+        --popup-button-border: var(--dia-read-line) !important;
+        --link-color: var(--main-foreground) !important; /* the "Reset" buttons */
+        --link-color-hover: var(--main-foreground) !important;
+        --selected-background: color-mix(in srgb, var(--main-foreground) 20%, transparent) !important;
+        --link-selected-foreground: var(--main-foreground) !important;
+
+        scrollbar-color: color-mix(in srgb, var(--main-foreground) 25%, transparent) transparent !important;
+    }
+
+    /* Links are the text's own colour with a line under them. A custom theme keeps its own */
+    body:not(.custom)
+    {
+        --link-foreground: var(--main-foreground) !important;
+        --visited-link-foreground: var(--dia-read-quiet) !important;
+    }
+
+    /* ---------- The top of the article ---------- */
+
+    .reader-header
+    {
+        > .reader-domain
+        {
+            display: inline-block;
+            padding: 3px 10px !important;
+            border-radius: var(--dia-radius) !important;
+            background-color: var(--dia-read-tint) !important;
+            color: var(--dia-read-quiet) !important;
+            font-size: 13px !important;
+            text-decoration: none !important;
+            transition: background-color var(--dur-micro);
+
+            &:hover { background-color: var(--dia-read-hover) !important; }
+        }
+
+        > .reader-title
+        {
+            margin: 20px 0 14px !important;
+            font-size: 1.9em !important;
+            font-weight: 700 !important;
+            line-height: 1.18 !important;
+            letter-spacing: -0.02em !important;
+            text-wrap: balance;
+        }
+
+        > .reader-credits
+        {
+            margin: 0 0 4px !important;
+            color: var(--dia-read-quiet) !important;
+            font-size: 0.85em !important;
+            font-style: normal !important;
+        }
+
+        > .meta-data
+        {
+            margin: 0 !important;
+            color: var(--dia-read-quiet) !important;
+            font-size: 0.75em !important;
+        }
+    }
+
+    .container > hr
+    {
+        margin: 24px 0 28px !important;
+        border: none !important;
+        border-top: 1px solid var(--dia-read-line) !important;
+    }
+
+    /* ---------- The article ---------- */
+
+    .moz-reader-content
+    {
+        :is(h1, h2, h3)
+        {
+            letter-spacing: -0.01em !important;
+            text-wrap: balance;
+        }
+
+        a:any-link
+        {
+            text-decoration-color: color-mix(in srgb, currentColor 35%, transparent) !important;
+            text-decoration-thickness: 1px !important;
+            text-underline-offset: 0.2em !important;
+
+            &:hover { text-decoration-color: currentColor !important; }
+        }
+
+        :is(img, video) { border-radius: var(--dia-radius) !important; }
+
+        :is(figcaption, .caption, .wp-caption-text)
+        {
+            color: var(--dia-read-quiet) !important;
+            font-style: normal !important;
+        }
+
+        blockquote
+        {
+            border-inline-start: 3px solid var(--dia-read-press) !important;
+            border-radius: 0 !important;
+            color: var(--dia-read-quiet) !important;
+        }
+
+        pre
+        {
+            padding: 14px 16px !important;
+            background-color: var(--dia-read-tint) !important;
+            font-size: 0.88em;
+
+            /* Firefox draws a box of its own round the code inside */
+            code
+            {
+                margin: 0 !important;
+                padding: 0 !important;
+                border: none !important;
+                background: none !important;
+            }
+        }
+
+        :not(pre) > code
+        {
+            margin: 0 !important;
+            padding: 0.1em 0.35em !important;
+            border-radius: 5px !important;
+            background-color: var(--dia-read-tint) !important;
+            font-size: 0.9em;
+        }
+
+        :is(table, th, td) { border-color: var(--dia-read-line) !important; }
+        th { background-color: var(--dia-read-tint) !important; }
+    }
+
+    /* ---------- The buttons ----------
+       The glass is a layer behind them: on the pill itself, the menus inside it couldn't
+       blur the page */
+    .toolbar
+    {
+        position: relative;
+        padding-block: 6px !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+
+        &::before
+        {
+            content: "";
+            position: absolute;
+            inset: -1px;
+            z-index: -1;
+            border: 1px solid var(--dia-read-line);
+            border-radius: calc(var(--dia-radius) + 4px);
+            background-color: var(--dia-read-glass);
+            backdrop-filter: blur(30px);
+            box-shadow: var(--dia-read-shadow);
+            transition: opacity var(--dur-ui);
+        }
+
+        /* further down the page, only the icons stay, until you go to them */
+        .toolbar-container.scrolled > &:not(:hover, :focus-within)::before { opacity: 0; }
+    }
+
+    /* ---------- Their menus ---------- */
+
+    .dropdown .dropdown-popup
+    {
+        margin-inline-start: 14px !important;
+        backdrop-filter: blur(30px);
+        box-shadow: var(--dia-read-shadow) !important;
+    }
+
+    .radiorow > label[checked] { border-color: var(--main-foreground) !important; }
+
+    /* Still round: the samples of each colour */
+    .color-scheme-buttons > label::before { border-radius: 50% !important; }
+}
+}

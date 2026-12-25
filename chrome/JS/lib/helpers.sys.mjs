@@ -5,6 +5,7 @@
 //   ).helpersFor(window);
 
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
+import { FileUtils } from "resource://gre/modules/FileUtils.sys.mjs";
 import { PrivateBrowsingUtils } from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
 
 const IS_MAC = AppConstants.platform == "macosx";
@@ -60,8 +61,54 @@ function siteOf(address) {
   }
 }
 
+/** The address of the page in a browser. In reading mode, the page's own instead of
+    "about:reader?url=..." */
+function pageAddress(browser) {
+  const address = browser.currentURI?.displaySpec ?? "";
+  const [, article] = address.match(/^about:reader\?url=([^&]+)/) ?? [];
+  return article ? decodeURIComponent(article) : address;
+}
+
+/**
+ * In a "dragstart" event: drags a file, as if it came from its folder. False, and no
+ * dragging, when the file isn't there any more.
+ */
+function dragFile(event, path) {
+  const file = new FileUtils.File(path);
+  if (!file.exists()) {
+    event.preventDefault();
+    return false;
+  }
+  // Only the file itself. Its address (text/uri-list) would show websites your folders
+  event.dataTransfer.mozSetDataAt("application/x-moz-file", file, 0);
+  event.dataTransfer.effectAllowed = "copyMove";
+  return true;
+}
+
 function copyText(text) {
   Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(text);
+}
+
+/**
+ * A normal web search for what's typed in the address bar, as a row in its list. Firefox
+ * drops its own when a script's row comes first. index: its place, 0 is the first row.
+ */
+function webSearchRow(queryContext, index) {
+  const { UrlbarSearchUtils } = ChromeUtils.importESModule(
+    "moz-src:///browser/components/urlbar/UrlbarSearchUtils.sys.mjs"
+  );
+  const { UrlbarResult } = ChromeUtils.importESModule("chrome://browser/content/urlbar/UrlbarResult.mjs");
+  const { UrlbarShared } = ChromeUtils.importESModule("chrome://browser/content/urlbar/UrlbarShared.mjs");
+  const engine = UrlbarSearchUtils.getDefaultEngine(queryContext.isPrivate);
+  if (!engine) return null;
+  const query = queryContext.searchString.trim();
+  return new UrlbarResult({
+    type: UrlbarShared.RESULT_TYPE.SEARCH,
+    source: UrlbarShared.RESULT_SOURCE.SEARCH,
+    suggestedIndex: index,
+    hideRowLabel: true, // no "Google suggestions" heading over it
+    payload: { engine: engine.name, icon: UrlbarShared.ICON.SEARCH_GLASS, query, title: query },
+  });
 }
 
 /**
@@ -127,6 +174,54 @@ export function helpersFor(window) {
       event.preventDefault();
       event.stopPropagation();
     }, true);
+  }
+
+  /**
+   * Centres a message near the top of the page: "Link copied", "Tab closed, Undo". In a
+   * split view, below the two toolbars, so it doesn't cover their buttons.
+   */
+  function placeAtTop(message) {
+    const area = document.getElementById("tabbrowser-tabbox").getBoundingClientRect();
+    const page = window.gBrowser?.selectedBrowser.getBoundingClientRect();
+    message.style.left = area.left + area.width / 2 + "px";
+    message.style.top = (page?.height ? page.top : area.top) + 16 + "px";
+  }
+
+  /** A small message at the top of the page for a moment, like "Link copied". */
+  function showMessage(text) {
+    let message = document.getElementById("dia-message");
+    if (!message) {
+      message = html("div", { id: "dia-message", role: "status" });
+      root.append(message);
+    }
+    placeAtTop(message);
+    // "Tab closed, Undo" (tabs_undo.uc.js) has the same place: under it
+    const undo = document.querySelector("#dia-undo[show]");
+    if (undo) message.style.top = undo.offsetTop + undo.offsetHeight + 8 + "px";
+    message.textContent = text;
+    message.removeAttribute("show"); // starts the fade-in again if it's already showing
+    void message.offsetWidth;
+    message.setAttribute("show", "");
+    window.clearTimeout(message.hideTimer);
+    message.hideTimer = window.setTimeout(() => message.removeAttribute("show"), 1400);
+  }
+
+  /** The place in the bottom corner where cards go (downloads, screenshots). */
+  function cornerCards() {
+    let cards = document.getElementById("dia-downloads");
+    if (!cards) {
+      cards = html("div", { id: "dia-downloads", role: "region", "aria-label": "Downloads and screenshots" });
+      root.append(cards);
+    }
+    return cards;
+  }
+
+  /** Closes a tab without "Tab closed, Undo" (tabs_undo.uc.js): for closing one by script. */
+  function closeQuietly(tab, options) {
+    tab.diaClosedQuietly = true;
+    window.gBrowser.removeTab(tab, options);
+    // The page asked "Leave this site?" and you stayed: it's an ordinary tab again
+    if (!tab.closing) tab.diaClosedQuietly = false;
   }
 
   const cssValue = name => window.getComputedStyle(root).getPropertyValue(name).trim();
@@ -203,9 +298,14 @@ export function helpersFor(window) {
     // making things
     html,
     xul,
+    showMessage,
+    placeAtTop,
+    cornerCards,
+    closeQuietly,
     addCommands,
     addToTabMenu,
     addResultSource,
+    webSearchRow,
     // keyboard
     onShortcut,
     shortcutLabel,
@@ -215,8 +315,10 @@ export function helpersFor(window) {
     motionSpeed,
     // addresses, settings, pictures
     siteOf,
+    pageAddress,
     readList,
     copyText,
+    dragFile,
     pictureOfPage,
   };
 }
