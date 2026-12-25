@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name           Small animations
 // @description    The bookmark star pops when you save the page you're on, and the two
-//                 sides of a new split view settle in. The other small animations, and the
-//                 speed of everything, are in styles/settings.css.
+//                 sides of a new split view settle in. A new tab also pops up when there
+//                 are so many that the tab bar scrolls (the usual pop is in
+//                 styles/tabs/open-close.css). The speed of everything is in
+//                 styles/settings.css.
 // ==/UserScript==
 
 (function () {
   if (!window.gBrowser) return;
-  const { motionSpeed, cssValue, onClose } = ChromeUtils.importESModule(
+  const { motionSpeed, cssTime, cssValue, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -25,6 +27,24 @@
   };
   PlacesObservers.addListener(["bookmark-added"], added);
   onClose(() => PlacesObservers.removeListener(["bookmark-added"], added));
+
+  // ---------- A new tab in a tab bar that scrolls ----------
+  // Firefox shows it at once there, without the opening that the styles animate
+  let opened = [];
+  gBrowser.tabContainer.addEventListener("TabOpen", event => {
+    if (!gBrowser.tabContainer.overflowing || event.target.pinned) return;
+    opened.push(event.target);
+    if (opened.length > 1) return;
+    requestAnimationFrame(() => {
+      const tabs = opened;
+      opened = [];
+      if (tabs.length > 1 || !speed()) return; // many at once: a window being restored
+      tabs[0].querySelector(".tab-stack")?.animate(
+        { scale: [cssValue("--dia-tab-pop-from") || 0.7, 1] },
+        { duration: cssTime("--dia-tab-open-time"), easing: curve("--dia-tab-bounce") }
+      );
+    });
+  });
 
   // ---------- New split view ----------
   // The sides grow the last bit into place. Only a picture of them is scaled, their size

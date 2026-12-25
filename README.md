@@ -77,7 +77,7 @@ On a Mac, use `Cmd` for `Ctrl` and `Option` for `Alt`.
 | Error pages | "This site can't be reached", certificate warnings and the like as a card in the same greys |
 | Ctrl+Tab switcher | Hold Ctrl and press Tab: your last used tabs as a row of page pictures; a quick press flips to the last tab |
 | Glass | The command bar, menus, panels, Ctrl+Tab and tab previews are see-through and blurred, in the tab's colour (all but the command bar: Windows 11 only, with Transparency effects on) |
-| Animations | Tabs and the sidebar are bouncy; menus open at once. `--dia-motion` in `settings.css` is the speed of all of them (0 = off) |
+| Animations | Tabs bounce when they open and close, and the sidebar is bouncy too; menus open at once. `--dia-motion` in `settings.css` is the speed of all of them (0 = off) |
 | Accent colour | Follows the site you're on, taken from its icon |
 | Floating sidebar | Firefox's sidebar as cards over the page, which never moves or resizes |
 | Tab sound icon | Three small bars while a tab plays; click to mute |

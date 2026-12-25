@@ -1,6 +1,6 @@
 /* ==================== Tabs opening and closing ====================
-   A new tab springs open, a little too wide and back, and nudges its neighbours. A closed one
-   goes quickly, so you can close several in a row, and the tabs after it slide over.
+   A new tab pops up and nudges its neighbours, a little too far and back. A closed one goes at
+   once; the tabs after it slide over, a little too far, and spring back.
    Times and bounce: --dia-tab-... in settings.css. */
 #tabbrowser-tabs[orient="horizontal"]
 {
@@ -37,8 +37,9 @@
 /* Closing (or, for a moment, not open yet) */
 #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:not([pinned], [fadein])
 {
-    --tab-width-transition: min-width var(--dia-tab-close-time) var(--ease-micro),
-                            max-width var(--dia-tab-close-time) var(--ease-micro) !important;
+    --tab-width-transition: min-width var(--dia-tab-close-time) var(--dia-tab-ease),
+                            max-width var(--dia-tab-close-time) var(--dia-tab-ease) !important;
+    animation: dia-tab-closing var(--dia-tab-close-time);
     visibility: visible !important; /* Firefox blanks it at once */
     pointer-events: none;
     overflow: clip !important;
@@ -48,10 +49,10 @@
     {
         opacity: 0;
         translate: 0 6px;
-        scale: 0.85;
-        transition: opacity var(--dia-tab-close-time) var(--ease-micro),
-                    translate var(--dia-tab-close-time) var(--ease-micro),
-                    scale var(--dia-tab-close-time) var(--ease-micro);
+        scale: var(--dia-tab-pop-from);
+        transition: opacity var(--dur-micro) var(--ease-micro),
+                    translate var(--dur-ui) var(--ease-micro),
+                    scale var(--dur-ui) var(--ease-micro);
     }
 
     :is(.tab-background, .tab-icon-image)
@@ -63,4 +64,14 @@
     {
         display: block !important;
     }
+}
+
+/* The closed tab has no width left by 30%. From there it pulls the tabs after it a bit
+   further, and lets them back */
+@keyframes dia-tab-closing
+{
+    0%, 28% { margin-inline-end: 0; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+    46% { margin-inline-end: calc(-1 * var(--dia-tab-close-bounce)); animation-timing-function: ease-in-out; }
+    74% { margin-inline-end: calc(var(--dia-tab-close-bounce) / 5); animation-timing-function: ease-in-out; }
+    100% { margin-inline-end: 0; }
 }

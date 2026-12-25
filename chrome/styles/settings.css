@@ -47,7 +47,11 @@
     /* a tab opening, and closing (never quite 0: Firefox waits for the animation to end
        before it removes a closed tab) */
     --dia-tab-open-time: max(1ms, calc(600ms * var(--dia-motion)));
-    --dia-tab-close-time: max(1ms, calc(130ms * var(--dia-motion)));
+    --dia-tab-close-time: max(1ms, calc(480ms * var(--dia-motion)));
+    /* how small a tab starts when it opens, and ends when it closes (1: no pop) */
+    --dia-tab-pop-from: 0.7;
+    /* how far the other tabs go past their place when one closes, before they spring back */
+    --dia-tab-close-bounce: 12px;
     /* the sidebar sliding in, and out */
     --dia-sidebar-slide: calc(650ms * var(--dia-motion));
     --dia-sidebar-out: var(--dur-ui);

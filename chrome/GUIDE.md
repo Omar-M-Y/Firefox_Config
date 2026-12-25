@@ -104,7 +104,7 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `page_sidebar` | Lets you drag the floating sidebar's edge | `page/sidebar.css` |
 | `page_zoom` | "110%" with Reset when you zoom | `page/message.css` |
 | `screenshots_card` | The card after a screenshot (Ctrl+Shift+S); drag a saved one out of it | `panels/screenshot-card.css` |
-| `small_animations` | The bookmark star's pop, split view settling in | |
+| `small_animations` | The bookmark star's pop, split view settling in, new tabs when the tab bar is full | |
 | `split_chooser` | Pictures of your tabs, two in a row, when you start a split | `firefox-pages/split-chooser.css` |
 | `split_links` | A link beside the page you're on: right-click it, or from Glance | |
 | `split_shortcuts` | Ctrl+Shift+= and friends | |
