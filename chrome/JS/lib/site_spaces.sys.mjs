@@ -3,6 +3,41 @@
 // The list is the "dia.spaces.sites" setting: [{ site: "github.com", id: <space> }, ...]
 
 import { readList } from "chrome://userscripts/content/lib/helpers.sys.mjs";
+import { ContextualIdentityService } from "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs";
+
+const HOME = 0;
+let siteMap = null; // Map<site, spaceId>, invalidated when dia.spaces* or containers change
+
+function invalidate() {
+  siteMap = null;
+}
+
+Services.prefs.addObserver("dia.spaces", invalidate);
+for (const topic of ["contextual-identity-updated", "contextual-identity-deleted"]) {
+  Services.obs.addObserver(invalidate, topic);
+}
+
+function validSpaceIds() {
+  const ids = new Set([HOME]);
+  for (const entry of readList("dia.spaces")) {
+    if (entry?.id == HOME) continue;
+    if (entry?.id != null && ContextualIdentityService.getPublicIdentityFromId(entry.id)) {
+      ids.add(entry.id);
+    }
+  }
+  return ids;
+}
+
+function getSiteMap() {
+  if (siteMap) return siteMap;
+  const valid = validSpaceIds();
+  const map = new Map();
+  for (const entry of readList("dia.spaces.sites")) {
+    if (entry?.site && valid.has(entry.id)) map.set(entry.site, entry.id);
+  }
+  siteMap = map;
+  return map;
+}
 
 /**
  * A page that starts loading in a tab: the tab and its browser, the address, and how to open
@@ -13,7 +48,7 @@ export function pageStarting(channel, window) {
   const info = channel.loadInfo;
   if (info?.externalContentPolicyType != Ci.nsIContentPolicy.TYPE_DOCUMENT || info.redirectChain.length) return null;
   const browser = info.targetBrowsingContext?.embedderElement;
-  if (browser?.ownerDocument != window.document || browser.browsingContext.opener) return null;
+  if (!browser || browser.ownerDocument != window.document || browser.browsingContext?.opener) return null;
   if (channel.QueryInterface(Ci.nsIHttpChannel).requestMethod != "GET") return null;
   const tab = window.gBrowser.getTabForBrowser(browser);
   if (!tab) return null;
@@ -38,5 +73,6 @@ export function principalIn(id, principal) {
 
 /** The space of a site ("github.com") on the list, or null. */
 export function spaceForSite(site) {
-  return (site && readList("dia.spaces.sites").find(entry => entry.site == site)?.id) ?? null;
+  if (!site) return null;
+  return getSiteMap().get(site) ?? null;
 }

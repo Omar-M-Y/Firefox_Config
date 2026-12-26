@@ -32,11 +32,11 @@
    * Shows a card for a picture. already: "copied" when Firefox has copied it, "save" to save
    * it straight away.
    */
-  window.diaScreenshotCard = async function (picture, browser, already = "") {
+  window.diaScreenshotCard = async function (picture, browser, already = "", title = "") {
     const shot = {
       picture,
       browser,
-      title: browser.contentTitle || "",
+      title: title || browser.contentTitle || "",
       file: null, // the download, once it's saved
       safe: false, // copied or saved, so the card may go
       timer: 0,
@@ -58,10 +58,29 @@
       html("button", { class: "dia-download-hide", title: "Close", onclick: () => remove(shot) }),
       shot.buttons
     );
+    shot.element._diaShot = shot;
     say(shot, "Not saved yet");
     showButtons(shot);
-    cornerCards().append(shot.element);
-    window.addEventListener("activate", () => leaveSoon(shot), { signal: whileShown(shot) });
+
+    // Keep within the 3-card visual limit: evict oldest safe screenshot first, then finished
+    // download card, then oldest screenshot so nothing is silently orphaned in DOM/memory
+    const stack = cornerCards();
+    const active = () => [...stack.children].filter(el => !el.hasAttribute("closing"));
+    while (active().length >= 3) {
+      const list = active();
+      const victim =
+        list.find(el => el._diaShot?.safe) ??
+        list.find(el => !el._diaShot && ["done", "failed", "blocked"].includes(el.getAttribute("state"))) ??
+        list.find(el => el._diaShot);
+      if (!victim) break;
+      if (victim._diaShot) remove(victim._diaShot);
+      else victim.querySelector(".dia-download-hide")?.click();
+    }
+
+    stack.append(shot.element);
+    const signal = whileShown(shot);
+    window.addEventListener("activate", () => leaveSoon(shot), { signal });
+    window.addEventListener("deactivate", () => clearTimeout(shot.timer), { signal });
 
     if (already == "copied") done(shot, "Copied");
     if (already == "save") await run(save, shot);
@@ -70,17 +89,20 @@
   // A small copy for the card: a whole page can be thirty thousand pixels tall
   async function smallPicture(picture) {
     const full = await createImageBitmap(picture);
-    const width = (parseFloat(getComputedStyle(cornerCards()).width) || 300) - 26; // minus the card's edges
-    const scale = Math.min(1, (width * devicePixelRatio) / full.width);
-    const small = html("canvas", "dia-screenshot-picture");
-    small.width = Math.max(1, Math.round(full.width * scale));
-    small.height = Math.max(1, Math.round(Math.min(full.height * scale, LONGEST_SMALL_PICTURE * devicePixelRatio)));
-    const context = small.getContext("2d");
-    context.imageSmoothingQuality = "high";
-    context.drawImage(full, 0, 0, full.width, small.height / scale, 0, 0, small.width, small.height);
-    const size = `${full.width} × ${full.height}`;
-    full.close();
-    return { small, size };
+    try {
+      const width = (parseFloat(getComputedStyle(cornerCards()).width) || 300) - 26; // minus the card's edges
+      const scale = Math.min(1, (width * devicePixelRatio) / full.width);
+      const small = html("canvas", "dia-screenshot-picture");
+      small.width = Math.max(1, Math.round(full.width * scale));
+      small.height = Math.max(1, Math.round(Math.min(full.height * scale, LONGEST_SMALL_PICTURE * devicePixelRatio)));
+      const context = small.getContext("2d");
+      context.imageSmoothingQuality = "high";
+      context.drawImage(full, 0, 0, full.width, small.height / scale, 0, 0, small.width, small.height);
+      const size = `${full.width} × ${full.height}`;
+      return { small, size };
+    } finally {
+      full.close();
+    }
   }
 
   function say(shot, text) {
@@ -140,6 +162,10 @@
 
   // Dragging the card drags the saved picture
   function drag(event, shot) {
+    if (!shot.file?.target?.path) {
+      event.preventDefault();
+      return;
+    }
     shot.dragging = dragFile(event, shot.file.target.path);
     if (!shot.dragging) say(shot, "Moved or deleted");
   }
@@ -191,13 +217,13 @@
   }
 
   function whileShown(shot) {
-    shot.gone = new AbortController();
+    shot.gone ??= new AbortController();
     return shot.gone.signal;
   }
 
   function remove(shot) {
-    if (shot.gone.signal.aborted) return;
-    shot.gone.abort();
+    if (shot.gone?.signal.aborted) return;
+    shot.gone?.abort();
     clearTimeout(shot.timer);
     shot.element.setAttribute("closing", "");
     setTimeout(() => shot.element.remove(), cssTime("--dur-micro"));

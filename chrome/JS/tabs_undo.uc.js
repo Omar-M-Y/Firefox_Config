@@ -23,6 +23,15 @@
   const seconds = () => Services.prefs.getIntPref("dia.tabs.undo-seconds", 5);
 
   const JUST_NOW_MS = 3000;
+  const MATCH_WINDOW_MS = 2000;
+  const PRUNE_MS = 5000;
+
+  const entryUrl = tab => {
+    const entries = tab.state?.entries;
+    if (!Array.isArray(entries) || !entries.length) return "";
+    const idx = Math.max(0, Math.min((tab.state.index || entries.length) - 1, entries.length - 1));
+    return entries[idx]?.url || "";
+  };
 
   // The closed tabs Firefox remembers. Each has a number (closedId) to bring it back by.
   // Numbers start again after a restart, so the time is needed to know a tab for certain
@@ -30,15 +39,27 @@
     SessionStore.getClosedTabDataForWindow(window).map(tab => ({
       number: tab.closedId,
       time: tab.closedAt,
-      title: tab.title,
+      title: tab.title || "",
+      url: entryUrl(tab),
       key: `${tab.closedId} ${tab.closedAt}`,
     }));
+
+  const tabIds = new WeakMap();
+  let nextTabId = 1;
+  const idOf = tab => {
+    let id = tabIds.get(tab);
+    if (!id) tabIds.set(tab, (id = nextTabId++));
+    return id;
+  };
 
   let seen = new Set(); // the keys of those already looked at
   let closed = []; // what Undo brings back: one of remembered(), plus what onTabClose notes
   let unmatched = []; // notes on tabs that Firefox hasn't remembered (yet)
   let justLeft = null; // the tab you were on until a moment ago
   let timer = 0;
+  let pruneTimer = 0;
+  let soonTimer = 0;
+  let justLeftTimer = 0;
 
   // ---------- The message ----------
 
@@ -80,6 +101,31 @@
 
   // ---------- Closing and undoing ----------
 
+  function pruneUnmatched() {
+    const now = Date.now();
+    unmatched = unmatched.filter(note => now - note.time < PRUNE_MS);
+  }
+
+  function schedulePrune() {
+    clearTimeout(pruneTimer);
+    pruneTimer = setTimeout(pruneUnmatched, PRUNE_MS);
+  }
+
+  function matchesNote(note, entry) {
+    if (Math.abs(note.time - entry.time) >= MATCH_WINDOW_MS) return false;
+    if (note.url && entry.url && note.url == entry.url) return true;
+    return note.title == entry.title;
+  }
+
+  function isClosingQuietly(entry) {
+    for (const tab of gBrowser.tabContainer.allTabs) {
+      if (!tab.diaClosedQuietly) continue;
+      const url = tab.linkedBrowser?.currentURI?.spec ?? "";
+      if ((url && entry.url && url == entry.url) || tab.label == entry.title) return true;
+    }
+    return false;
+  }
+
   // Tabs closed just now that weren't there at the last look
   function newlyClosed() {
     const all = remembered();
@@ -90,12 +136,13 @@
 
   // Shows the message for them, each with its own notes
   function offer(tabs) {
-    unmatched = unmatched.filter(note => Date.now() - note.time < JUST_NOW_MS);
+    pruneUnmatched();
     const offered = [];
     for (const tab of tabs) {
-      const note = unmatched.find(note => note.title == tab.title && Math.abs(note.time - tab.time) < 100);
+      const note = unmatched.find(n => matchesNote(n, tab));
       if (note) unmatched.splice(unmatched.indexOf(note), 1);
-      if (!note?.quiet) offered.push({ ...note, ...tab });
+      if (note?.quiet || (!note && isClosingQuietly(tab))) continue;
+      offered.push({ ...note, ...tab, matched: !!note });
     }
     if (!offered.length || seconds() <= 0) return;
     closed.push(...offered.sort((a, b) => a.time - b.time));
@@ -105,28 +152,51 @@
   function onTabClose(event) {
     const tab = event.target;
     if (event.detail?.adoptedBy) return; // moved to another window
-    const strip = [...gBrowser.tabContainer.allTabs]; // closing ones included
+    const quiet = !!tab.diaClosedQuietly;
+    const strip = quiet ? null : [...gBrowser.tabContainer.allTabs]; // closing ones included
     const note = {
       time: Date.now(),
-      title: tab.label,
-      quiet: !!tab.diaClosedQuietly,
+      title: tab.label || "",
+      url: tab.linkedBrowser?.currentURI?.spec ?? "",
+      quiet,
       wasSelected: tab.selected || tab == justLeft,
-      tab,
-      leftOfIt: strip.slice(0, strip.indexOf(tab)).reverse(), // the nearest first
+      tabId: idOf(tab),
+      leftOfIt: quiet
+        ? null
+        : strip.slice(0, strip.indexOf(tab)).reverse().map(t => ({ id: idOf(t), ref: new WeakRef(t) })),
     };
     unmatched.push(note);
+    schedulePrune();
     // Firefox has just remembered it, unless there was nothing on it. With a tab group it
     // remembers all the group's tabs at once, before the first one closes
     offer(newlyClosed());
     // (so the group's other tabs already are in the list when they close)
-    const inList = unmatched.includes(note) && closed.find(tab => !tab.tab && tab.title == note.title);
-    if (inList) Object.assign(inList, { tab, leftOfIt: note.leftOfIt, wasSelected: note.wasSelected });
+    const idx = unmatched.indexOf(note);
+    if (idx != -1) {
+      const inList = closed.find(entry => !entry.matched && matchesNote(note, entry));
+      if (inList) {
+        unmatched.splice(idx, 1);
+        if (note.quiet) {
+          closed.splice(closed.indexOf(inList), 1);
+          if (closed.length) show();
+          else hide();
+        } else {
+          Object.assign(inList, {
+            matched: true,
+            tabId: note.tabId,
+            leftOfIt: note.leftOfIt,
+            wasSelected: note.wasSelected,
+          });
+        }
+      }
+    }
   }
 
   // Firefox goes to the next tab just before it says that yours is closing
   function onTabSelect(event) {
     justLeft = event.detail?.previousTab;
-    setTimeout(() => (justLeft = null), 0);
+    clearTimeout(justLeftTimer);
+    justLeftTimer = setTimeout(() => (justLeft = null), 0);
   }
 
   function undo() {
@@ -146,13 +216,15 @@
     }
 
     // The last one closed first, so each finds its old place
-    const backAs = new Map(); // closed tab -> the same tab, brought back
+    const backAs = new Map(); // closed tabId -> the same tab, brought back
     for (const tab of tabs.filter(tab => !inGroups.has(tab)).reverse()) {
       const back = attempt(() => SessionStore.undoCloseById(tab.number, true, window));
       if (!back) continue;
       if (tab.wasSelected) goTo = back;
-      backAs.set(tab.tab, back);
-      if (tabs.length > 1) putBack(back, (tab.leftOfIt ?? []).map(left => backAs.get(left) ?? left));
+      if (tab.tabId) backAs.set(tab.tabId, back);
+      if (tabs.length > 1) {
+        putBack(back, (tab.leftOfIt ?? []).map(left => backAs.get(left.id) ?? left.ref.deref()).filter(Boolean));
+      }
     }
 
     // Firefox goes to a tab it brings back. If you closed it from another tab, stay there
@@ -186,9 +258,11 @@
   }
 
   function onListChanged() {
+    if (window.closed) return;
+    pruneUnmatched();
     // A tab closed right after it opened is only remembered a moment later
     // (without notes on it, it's from somewhere else: a window that was brought back)
-    offer(newlyClosed().filter(tab => unmatched.some(note => note.title == tab.title)));
+    offer(newlyClosed().filter(tab => unmatched.some(note => matchesNote(note, tab))));
     // Brought back another way (Ctrl+Shift+T, the History menu): nothing left to undo
     if (!closed.length) return;
     const left = closed.filter(tab => seen.has(tab.key));
@@ -204,9 +278,18 @@
     gBrowser.tabContainer.addEventListener("TabClose", onTabClose);
     gBrowser.tabContainer.addEventListener("TabSelect", onTabSelect);
     const topic = "sessionstore-closed-objects-changed";
-    const soon = () => setTimeout(onListChanged, 0); // after onTabClose has had its look
+    const soon = () => {
+      clearTimeout(soonTimer);
+      soonTimer = setTimeout(onListChanged, 0); // after onTabClose has had its look
+    };
     Services.obs.addObserver(soon, topic);
-    onClose(() => Services.obs.removeObserver(soon, topic));
+    onClose(() => {
+      Services.obs.removeObserver(soon, topic);
+      clearTimeout(timer);
+      clearTimeout(pruneTimer);
+      clearTimeout(soonTimer);
+      clearTimeout(justLeftTimer);
+    });
     window.__diaUndoTabs = true; // for update_check.uc.js
   });
 })();

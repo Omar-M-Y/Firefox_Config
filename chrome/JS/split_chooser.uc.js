@@ -56,7 +56,7 @@
       card.siteText.textContent = siteOf(address);
 
       // In the middle until there's a picture, and for tabs that are asleep
-      const icon = /^(data|chrome):/.test(tab.image ?? "") ? tab.image : "chrome://global/skin/icons/defaultFavicon.svg";
+      const icon = /^(data|chrome|page-icon):/.test(tab.image ?? "") ? tab.image : "chrome://global/skin/icons/defaultFavicon.svg";
       card.picture.style.setProperty("--dia-tab-icon", `url("${CSS.escape(icon)}")`);
 
       // A new picture only when the page has changed
@@ -80,13 +80,18 @@
 
     async function takePicture(card) {
       const { tab, picture, showing } = card;
+      if (tab.closing || !tab.isConnected || !tab.linkedBrowser?.isConnected) return;
       if (tab.hasAttribute("pending")) {
         picture.replaceChildren();
         return;
       }
+      if (!picture.clientWidth || !picture.clientHeight) {
+        card.showing = ""; // not laid out yet: retry next time it updates
+        return;
+      }
       const canvas = document.createElement("canvas");
-      canvas.width = picture.clientWidth * pageWindow.devicePixelRatio;
-      canvas.height = picture.clientHeight * pageWindow.devicePixelRatio;
+      canvas.width = Math.round(picture.clientWidth * pageWindow.devicePixelRatio);
+      canvas.height = Math.round(picture.clientHeight * pageWindow.devicePixelRatio);
       try {
         const taken = await PageThumbs.captureTabPreviewThumbnail(tab.linkedBrowser, canvas);
         if (taken && card.showing == showing) picture.replaceChildren(canvas);
@@ -99,7 +104,12 @@
 
     function update() {
       const list = page.renderRoot.querySelector("moz-card");
-      if (!list) return; // nothing to choose from
+      if (!list) {
+        for (const card of cards.values()) onScreen.unobserve(card);
+        cards.clear();
+        grid.replaceChildren();
+        return; // nothing to choose from
+      }
       const tabs = page.nonSplitViewUnpinnedTabs; // the ones that match the search
       for (const [tab, card] of cards) {
         if (tabs.includes(tab)) continue;

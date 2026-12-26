@@ -18,48 +18,23 @@
 // ==/UserScript==
 
 (function () {
-  const { html, xul, addToTabMenu, addCommands, onShortcut, shortcutLabel, onClose, siteOf, pictureOfPage, isPrivate, closeQuietly } = ChromeUtils.importESModule(
+  const { html, xul, addToTabMenu, addCommands, onShortcut, shortcutLabel, onClose, siteOf, pictureOfPage, isPrivate, isMini, closeQuietly } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
-  if (!window.gBrowser) return;
-  // Private windows keep no history, so an archived tab there would be lost
-  if (isPrivate) return;
+  if (!window.gBrowser || isPrivate || isMini) return;
 
   const { typedIn, watchTyping } = ChromeUtils.importESModule("chrome://userscripts/content/lib/typed_text.sys.mjs");
+  const { readArchive, writeArchive, changeArchive } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/archive_store.sys.mjs"
+  );
   watchTyping(window);
 
   const SHORTCUT = "Ctrl+Alt+A"; // the text in the menus follows it
   const PREF = "dia.archive.hours";
   const FIRST_CHECK_MS = 60 * 1000;      // a minute after the window opens
   const CHECK_EVERY_MS = 10 * 60 * 1000; // then every 10 minutes
-  const KEEP_DAYS = 30;
-  const KEEP_MAX = 200;
   const PICTURE_WIDTH = 240;
-  const FILE = PathUtils.join(PathUtils.profileDir, "dia-archive.json");
-
-  // ---------- The archive file ----------
-  // Shared by all windows; every change re-reads it first.
-
-  async function readArchive() {
-    try {
-      const list = await IOUtils.readJSON(FILE);
-      return Array.isArray(list) ? list : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  async function writeArchive(list) {
-    const cutoff = Date.now() - KEEP_DAYS * 24 * 60 * 60 * 1000;
-    list = list.filter(e => e.archivedAt > cutoff).sort((a, b) => b.archivedAt - a.archivedAt).slice(0, KEEP_MAX);
-    await IOUtils.writeJSON(FILE, list, { tmpPath: FILE + ".tmp" });
-    return list;
-  }
-
-  async function changeArchive(change) {
-    return writeArchive(change(await readArchive()));
-  }
 
   // A small picture of the page, if it's loaded (unloaded tabs have none)
   async function pictureOf(tab) {
@@ -115,6 +90,26 @@
 
   // ---------- Archiving ----------
 
+  function hasBeforeUnload(tab) {
+    try {
+      return !!tab.linkedBrowser?.hasBeforeUnload;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function onCall(tab) {
+    try {
+      const browser = tab.linkedBrowser;
+      return !!(
+        window.webrtcUI?.browserHasStreams(browser) ||
+        browser?.browsingContext?.currentWindowGlobal?.hasActivePeerConnections()
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
   function keep(tab) {
     return (
       tab.pinned ||
@@ -123,9 +118,11 @@
       tab.multiselected ||
       tab.closing ||
       tab.hasAttribute("soundplaying") ||
+      tab.pictureinpicture ||
       tab.hasAttribute("attention") ||
       tab.closest("tab-group, tab-split-view-wrapper") ||
-      tab.linkedBrowser?.hasBeforeUnload
+      hasBeforeUnload(tab) ||
+      onCall(tab)
     );
   }
 
@@ -140,7 +137,9 @@
 
     archiving = true;
     try {
-      const typed = await Promise.all(old.map(typedIn));
+      const typed = await Promise.all(
+        old.map(t => typedIn(t).catch(() => ({ any: true, rich: true })))
+      );
       old = old.filter((tab, i) => !typed[i].any);
       const count = await closeAndKeep(old, tab => !keep(tab));
       if (count) console.log(`[auto-archive] archived ${count} tab(s) unused for ${hours}+ hours`);
@@ -308,9 +307,11 @@
       if (event.target != tabMenu) return;
       const tab = TabContextMenu.contextTab;
       menuTab = tab;
-      const count = tab?.multiselected ? gBrowser.selectedTabs.length : 1;
+      const count = tab?.multiselected
+        ? gBrowser.selectedTabs.filter(t => !t.pinned).length
+        : (tab && !tab.pinned ? 1 : 0);
       archiveItem.setAttribute("label", count > 1 ? `Archive ${count} tabs` : "Archive tab");
-      archiveItem.disabled = !tab || tab.pinned;
+      archiveItem.disabled = count == 0;
     });
   }
 
@@ -326,7 +327,7 @@
       run: openPanel,
     }];
     const tab = gBrowser.selectedTab;
-    if (!tab.pinned && gBrowser.tabs.length > 1) {
+    if (tab && !tab.pinned) {
       commands.push({ id: "archive-tab", title: "Archive this tab", words: ["archive tab", "archive this tab"], hint: "Close it and keep it in the archive", icon: "chrome://browser/skin/closed-tabs.svg", run: () => archiveNow([tab]) });
     }
     return commands;

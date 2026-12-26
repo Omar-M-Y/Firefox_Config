@@ -90,6 +90,10 @@
 
   // Dragging the card drags the file
   function drag(event, download, card) {
+    if (card.state != "done") {
+      event.preventDefault();
+      return;
+    }
     card.dragging = dragFile(event, download.target.path);
     if (!card.dragging) card.status.textContent = "The file was moved or deleted";
   }
@@ -160,6 +164,7 @@
       download._diaCardShown = "";
       return;
     }
+    if (!download.target?.path) return;
     let card = cards.get(download);
     if (!card) {
       // Already shown in this state, and hidden or gone since
@@ -206,9 +211,12 @@
     setTimeout(() => card.element.remove(), cssTime("--dur-micro"));
   }
 
-  // Back from another app: now the time starts
+  // Back from another app: now the time starts; going away pauses all timers
   window.addEventListener("activate", () => {
     for (const download of cards.keys()) leaveSoon(download);
+  });
+  window.addEventListener("deactivate", () => {
+    for (const card of cards.values()) clearTimeout(card.timer);
   });
 
   // ---------- Listening ----------
@@ -219,7 +227,14 @@
       if (!starting && isMine(download)) update(download);
     },
     onDownloadChanged(download) {
-      if (download._diaCardWindow && isMine(download)) update(download);
+      if (starting) return;
+      const resumed =
+        !download._diaCardWindow &&
+        !download.succeeded &&
+        !download.canceled &&
+        !download.error &&
+        !download.stopped;
+      if ((download._diaCardWindow || resumed) && isMine(download)) update(download);
     },
     onDownloadRemoved: remove,
   };

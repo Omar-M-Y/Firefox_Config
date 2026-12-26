@@ -14,12 +14,14 @@
   ).helpersFor(window);
 
   function init() {
+    if (!window.toolbar.visible) return;
     const urlbar = window.gURLBar;
     const commands = window.BrowserCommands;
     if (!urlbar || !commands || commands.__commandBarWrapped) return;
 
     let isOpen = false;
     let forNewTab = false; // opened with + or Ctrl+T: what you pick opens in a new tab
+    let picked = false; // a result/URL was picked, so blur shouldn't revert the address
 
     // Firefox asks this for everything you pick, with the mouse or with Enter. (Its setting
     // "browser.urlbar.openintab" does the same, but for all windows at once.)
@@ -27,13 +29,20 @@
     const whereToOpen = controller.whereToOpen;
     controller.whereToOpen = function (event) {
       const where = whereToOpen.call(this, event);
-      if (!isOpen || !forNewTab) return where;
-      if (where == "tab") return "current"; // Alt+Enter: the other way round
+      if (!isOpen) return where;
+      picked = true;
+      if (!forNewTab) return where;
+      if (where == "tab" && event?.altKey && !event?.button && !event?.ctrlKey && !event?.metaKey) {
+        return "current"; // Alt+Enter: the other way round
+      }
       return where == "current" && !gBrowser.selectedTab.isEmpty ? "tab" : where;
     };
     controller.whereToOpen.__commandBar = true; // for update_check.uc.js
     // The tiles ask this (commandbar_tiles.uc.js)
     window.diaOpensInNewTab = () => isOpen && forNewTab;
+    window.diaMarkCommandBarPick = () => {
+      picked = true;
+    };
 
     const urlbarElement = () => urlbar.textbox || document.getElementById("urlbar");
 
@@ -55,6 +64,7 @@
     function show() {
       finishClosing(); // in case it's reopened mid-close
       isOpen = true;
+      picked = false;
       tabAtOpen = gBrowser.selectedTab;
       urlbarElement().setAttribute("commandbar", "true");
       document.documentElement.setAttribute("commandbar-open", "true");
@@ -110,9 +120,10 @@
 
     // The + button, Ctrl+T and double-clicking the tab strip all call this.
     const originalOpenTab = commands.openTab.bind(commands);
-    commands.openTab = function (options = {}) {
-      // Anything opening a specific address gets a normal tab.
-      if (options.url) {
+    commands.openTab = function (options) {
+      options ??= {};
+      // Anything opening a specific address or container gets a normal tab.
+      if (options.url || options.userContextId != null) {
         return originalOpenTab(options);
       }
       // + or Ctrl+T again while the bar is open: close it (a toggle), opening nothing.
@@ -168,6 +179,15 @@
     if (typeof originalOpenLocation == "function" && !originalOpenLocation.__commandBar) {
       const openLocation = function (event) {
         if (isOpen) {
+          if (!forNewTab && gBrowser.selectedTab !== tabAtOpen) {
+            try {
+              openEdit(event);
+            } catch (error) {
+              console.error("[command bar] Ctrl+L: couldn't re-open, closing:", error);
+              dismiss();
+            }
+            return;
+          }
           dismiss();
           return;
         }
@@ -194,7 +214,7 @@
           // Clicked away without opening anything (still on the same tab): put the
           // page's address back, as Esc does. If a result opened or switched tabs,
           // Firefox shows the new tab's address itself.
-          if (gBrowser.selectedTab === tabAtOpen) {
+          if (!picked && gBrowser.selectedTab === tabAtOpen) {
             try { urlbar.handleRevert(); } catch (e) {}
           }
           close();
@@ -206,7 +226,9 @@
     // bar (dragging a tab doesn't move focus, for example):
     // - a click anywhere outside it (except + / Ctrl+T's own button, which toggles it)
     const insideBar = (target) =>
-      !!target?.closest?.("#urlbar, #dia-cb-scopes, #tabs-newtab-button, #new-tab-button, .dia-pane-address");
+      !!target?.closest?.(
+        "#urlbar, #dia-cb-scopes, #tabs-newtab-button, #new-tab-button, .dia-pane-address, .urlbarView-result-menu, #urlbar-results, menupopup"
+      );
     window.addEventListener(
       "mousedown",
       (event) => {
@@ -214,8 +236,8 @@
       },
       true
     );
-    // - starting to drag something (a tab, a link)
-    window.addEventListener("dragstart", () => isOpen && dismiss(), true);
+    // - starting to drag something outside the bar (a tab, a link)
+    window.addEventListener("dragstart", (event) => isOpen && !insideBar(event.target) && dismiss(), true);
     // - switching tabs, once the switch has settled, if the bar no longer has focus
     gBrowser.tabContainer.addEventListener("TabSelect", () => {
       setTimeout(() => {

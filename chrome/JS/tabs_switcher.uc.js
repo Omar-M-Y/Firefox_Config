@@ -35,7 +35,7 @@
 
   const columns = () => Math.max(1, switcher.previewColumnCount);
   const pictureWidth = () =>
-    Math.min(PICTURE, Math.floor((window.innerWidth * 0.94 - PANEL_PADDING * 2) / columns()) - CARD_PADDING * 2);
+    Math.max(80, Math.min(PICTURE, Math.floor((window.innerWidth * 0.94 - PANEL_PADDING * 2) / columns()) - CARD_PADDING * 2));
   // Firefox sets these from the size of the screen; these answers win
   Object.defineProperty(switcher, "canvasWidth", { configurable: true, get: pictureWidth, set() {} });
   Object.defineProperty(switcher, "canvasHeight", {
@@ -84,7 +84,11 @@
     } else if (tabs.length > 2) {
       document.addEventListener("keyup", this, { mozSystemGroup: true }); // letting go of Ctrl
       this.open();
-      this._selectedIndex = this.tabPreviewCount - 1;
+      if (this.tabPreviewCount > 0) {
+        this._selectedIndex = this.tabPreviewCount - 1;
+        const targetTab = this.selected?._tab ?? this.previews?.[this._selectedIndex]?._tab;
+        if (targetTab) gBrowser.warmupTab?.(targetTab);
+      }
     }
     return undefined;
   };
@@ -103,7 +107,15 @@
     );
     growing.pause();
   });
-  switcher.panel.addEventListener("popupshown", () => growing?.play());
+  switcher.panel.addEventListener("popupshown", event => {
+    if (event.target != switcher.panel) return;
+    growing?.play();
+  });
+  switcher.panel.addEventListener("popuphidden", event => {
+    if (event.target != switcher.panel) return;
+    growing?.cancel();
+    growing = null;
+  });
 
   switcher.__dia = true; // for update_check.uc.js
 })();

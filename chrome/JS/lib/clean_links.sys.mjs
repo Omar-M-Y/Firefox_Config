@@ -12,19 +12,20 @@ const EVERYWHERE = [
   /^utm_/i, /^(fb|g|d|ms|y|tt)clid$/i, /^(g|w)braid$/i, /^_ga$/i, /^_gl$/i,
   /^mc_(cid|eid)$/i, /^igsh(id)?$/i, /^_hs(enc|mi)$/i, /^mkt_tok$/i, /^oly_(anon|enc)_id$/i,
   /^vero_(conv|id)$/i, /^ref_(src|url)$/i, /^__s$/i, /^s_cid$/i, /^trk$/i, /^trkCampaign$/i,
-  /^spm$/i, /^share_source$/i, /^campaign_id$/i, /^ad_id$/i,
+  /^spm$/i, /^share_source$/i,
 ];
+
+const AMAZON = /(^|\.)amazon\.(com|co\.uk|de|fr|it|es|ca|co\.jp|in|com\.au|com\.br|com\.mx|nl|se|pl|sg|ae|sa|eg|com\.tr|com\.be|ie|co\.za)$/;
 
 // Removed only on these sites (where they are tracking, not part of the page)
 const BY_SITE = [
   [/(^|\.)(youtube\.com|youtu\.be)$/, ["si", "feature", "pp", "embeds_referring_euri", "source_ve_path"]],
   [/(^|\.)(spotify\.com)$/, ["si", "context", "nd", "dlsi"]],
-  [/(^|\.)(x\.com|twitter\.com)$/, ["s", "t", "ref_src", "ref_url"]],
-  [/(^|\.)instagram\.com$/, ["igsh", "igshid"]],
+  [/(^|\.)(x\.com|twitter\.com)$/, ["s", "t"]],
   [/(^|\.)tiktok\.com$/, ["_t", "_r", "is_from_webapp", "sender_device", "is_copy_url", "share_app_id", "share_link_id"]],
   [/(^|\.)reddit\.com$/, ["share_id", "rdt"]],
-  [/(^|\.)(amazon\.[a-z.]+)$/, ["ref", "ref_", "pd_rd_w", "pd_rd_wg", "pd_rd_r", "pd_rd_i", "pf_rd_p", "pf_rd_r", "content-id", "linkCode", "tag", "crid", "sprefix", "qid", "sr", "dib", "dib_tag"]],
-  [/(^|\.)linkedin\.com$/, ["trackingId", "refId", "lipi", "trk", "originalSubdomain"]],
+  [AMAZON, ["ref", "ref_", "pd_rd_w", "pd_rd_wg", "pd_rd_r", "pd_rd_i", "pf_rd_p", "pf_rd_r", "content-id", "linkCode", "tag", "crid", "sprefix", "qid", "sr", "dib", "dib_tag"]],
+  [/(^|\.)linkedin\.com$/, ["trackingId", "refId", "lipi", "originalSubdomain"]],
   [/(^|\.)facebook\.com$/, ["mibextid", "rdid", "sfnsn"]],
 ];
 
@@ -63,16 +64,34 @@ export function cleanLink(text) {
     return text;
   }
   const host = url.hostname.toLowerCase();
-  const siteKeys = BY_SITE.filter(([site]) => site.test(host)).flatMap(([, keys]) => keys);
-  for (const key of [...new Set(url.searchParams.keys())]) {
-    if (EVERYWHERE.some(re => re.test(key)) || siteKeys.includes(key)) {
-      url.searchParams.delete(key);
+  const siteKeys = new Set(
+    BY_SITE.filter(([site]) => site.test(host)).flatMap(([, keys]) => keys.map(k => k.toLowerCase()))
+  );
+  // Filter raw query segments directly so untouched parameters keep their exact encoding
+  if (url.search.length > 1) {
+    const kept = [];
+    let queryChanged = false;
+    for (const part of url.search.slice(1).split("&")) {
+      const eq = part.indexOf("=");
+      const rawKey = eq < 0 ? part : part.slice(0, eq);
+      let key = rawKey;
+      try {
+        key = decodeURIComponent(rawKey.replace(/\+/g, " "));
+      } catch (e) {}
+      if (EVERYWHERE.some(re => re.test(key)) || siteKeys.has(key.toLowerCase())) {
+        queryChanged = true;
+      } else {
+        kept.push(part);
+      }
+    }
+    if (queryChanged) {
+      url.search = kept.length ? `?${kept.join("&")}` : "";
       removed = true;
     }
   }
   // Amazon also hides tracking in the path: /dp/B0XXXX/ref=sr_1_3
-  if (/(^|\.)amazon\.[a-z.]+$/.test(host) && /\/ref=[^/]*$/.test(url.pathname)) {
-    url.pathname = url.pathname.replace(/\/ref=[^/]*$/, "");
+  if (AMAZON.test(host) && /\/ref=[^/]*\/?$/.test(url.pathname)) {
+    url.pathname = url.pathname.replace(/\/ref=[^/]*\/?$/, "");
     removed = true;
   }
   if (!removed) return text;
@@ -83,4 +102,26 @@ export function cleanLink(text) {
     cleaned = Services.io.newURI(cleaned).displaySpec;
   } catch (e) {}
   return cleaned;
+}
+
+/**
+ * Patches nsContextMenu.prototype.copyLink once from this shared module realm so
+ * right-click > Copy Link cleans links without pinning any browser window compartment.
+ */
+export function patchContextMenuCopyLink() {
+  const { nsContextMenu } = ChromeUtils.importESModule("chrome://browser/content/nsContextMenu.sys.mjs");
+  const proto = nsContextMenu.prototype;
+  if (proto.__diaCleanCopy) return;
+  const copyLink = proto.copyLink;
+  proto.copyLink = function (url) {
+    const target = url !== undefined ? url : this.linkURL;
+    let link = target;
+    try {
+      link = cleanLink(target);
+    } catch (e) {
+      console.error("[Clean links]", e);
+    }
+    return copyLink.call(this, link);
+  };
+  proto.__diaCleanCopy = true;
 }

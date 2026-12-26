@@ -1,7 +1,7 @@
 /* ==================== What the panels share ====================
    Nearly solid here; glass.css makes them see-through where Windows can blur what's behind.
    (Firefox has two names for some of these and uses both.) */
-:is(#tab-preview-panel, #dia-archive-panel, #ctrlTab-panel, #unified-extensions-panel)
+:is(#tab-preview-panel, #tabgroup-preview-panel, #tab-note-preview-panel, #dia-archive-panel, #ctrlTab-panel, #unified-extensions-panel)
 {
     --panel-background-color: var(--dia-glass-solid) !important;
     --panel-background: var(--panel-background-color) !important;

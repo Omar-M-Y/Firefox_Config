@@ -43,7 +43,7 @@
       --natsumi-button-hover-color: rgba(255, 255, 255, 0.1);
       --natsumi-button-active-color: color-mix(in srgb, var(--natsumi-primary-color) 70%, black);
       --natsumi-sdl2-haze-button-hover-color: rgba(255, 255, 255, 0.2) !important;
-      --natsumi-sdl2-haze-button-active-color: var(--natsumi-sdl2-button-active-color);
+      --natsumi-sdl2-haze-button-active-color: color-mix(in srgb, var(--natsumi-primary-color) 45%, rgba(0, 0, 0, 0.75));
     }
   }
 }
@@ -85,20 +85,6 @@
     }
   }
 
-  @keyframes pip-live-flash {
-    0% {
-      opacity: 1;
-    }
-
-    50% {
-      opacity: 1;
-    }
-
-    100% {
-      opacity: 0;
-    }
-  }
-
   @media -moz-pref("dia.pip.rounded") {
     /* This won't work on Linux (sadly), might be just a Gnome thing. */
     /* If you're seeing this, create an issue if it does indeed work */
@@ -125,24 +111,12 @@
     }
   }
 
-  body[style*="--natsumi-custom-font"] * {
-    font-family: var(--natsumi-custom-font) !important;
-  }
-
   html {
-    animation: pip-fadein-html 0.5s ease !important;
-  }
-
-  body[natsumi-scrolling] {
-    cursor: none !important;
-
-    * {
-      cursor: none !important;
-    }
+    animation: pip-fadein-html calc(0.5s * var(--dia-motion, 1)) ease !important;
   }
 
   .player-holder {
-    animation: pip-fadein-player 0.5s ease !important;
+    animation: pip-fadein-player calc(0.5s * var(--dia-motion, 1)) ease !important;
     clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
   }
 
@@ -151,7 +125,7 @@
 
     #controls-bottom-gradient {
       opacity: 0 !important;
-      transition: opacity 0.2s ease !important;
+      transition: opacity calc(0.2s * var(--dia-motion, 1)) ease !important;
     }
 
     /*noinspection CssInvalidFunction*/
@@ -159,11 +133,13 @@
       opacity: 0 !important;
       top: 0 !important;
       border-radius: var(--dia-radius) !important;
-      transition: opacity 0.3s ease, top 0.3s ease, background-color 0.2s ease, box-shadow 0.2s ease !important;
+      transition: opacity calc(0.3s * var(--dia-motion, 1)) ease,
+                  top calc(0.3s * var(--dia-motion, 1)) ease,
+                  background-color calc(0.2s * var(--dia-motion, 1)) ease,
+                  box-shadow calc(0.2s * var(--dia-motion, 1)) ease !important;
       backdrop-filter: var(--natsumi-material-backdrop) !important;
       background-color: var(--natsumi-material-background) !important;
       box-shadow: var(--natsumi-material-shadow) !important;
-      background-size: 16px !important;
       border: var(--natsumi-material-border) !important;
 
       min-width: 40px !important;
@@ -182,7 +158,7 @@
         background-position: center;
         box-shadow: var(--natsumi-sdl2-haze-button-idle-shadow);
         background-color: var(--natsumi-sdl2-haze-button-idle-color);
-        transition: background-color 0.2s ease;
+        transition: background-color calc(0.2s * var(--dia-motion, 1)) ease;
       }
 
       &:hover::before {
@@ -208,7 +184,8 @@
       margin-bottom: 5px !important;
       width: calc(100% - 10px) !important;
       box-sizing: border-box !important;
-      transition: opacity 0.3s ease, bottom 0.3s ease !important;
+      transition: opacity calc(0.3s * var(--dia-motion, 1)) ease,
+                  bottom calc(0.3s * var(--dia-motion, 1)) ease !important;
       left: calc(50% - 5px) !important;
       transform: translateX(-50%) !important;
 
@@ -217,11 +194,8 @@
         background-color: var(--natsumi-material-background) !important;
         border: var(--natsumi-material-border) !important;
         backdrop-filter: var(--natsumi-material-backdrop) !important;
-        gap: 0 !important;
         box-shadow: var(--natsumi-material-shadow) !important;
-
         padding: 2px !important;
-        border-radius: var(--dia-radius) !important;
         gap: 4px !important;
       }
 
@@ -245,7 +219,7 @@
           display: flex !important;
         }
 
-        @media (width <= 440px) {
+        @media (width <= 300px) {
           border-width: 0 !important;
         }
 
@@ -253,29 +227,6 @@
         #timestamp {
           font-size: 12px !important;
           color: light-dark(black, white) !important;
-        }
-
-        #natsumi-live-indicator {
-          display: none;
-        }
-
-        &:has(#timestamp[hidden]) #natsumi-live-indicator {
-          display: flex;
-          align-items: center;
-          padding-inline: 12px 12px;
-          font-family: system-ui;
-          font-size: 0.9em;
-          user-select: none;
-
-          &::before {
-            content: "";
-            background: red;
-            width: 10px;
-            height: 10px;
-            border-radius: 5px;
-            margin-right: 6px;
-            animation: pip-live-flash 2s steps(1, start) infinite;
-          }
         }
       }
 
@@ -309,7 +260,7 @@
         &::-moz-range-track, &::-moz-range-progress {
           height: var(--bar) !important;
           border-radius: 4px !important;
-          transition: height 0.15s ease !important;
+          transition: height calc(0.15s * var(--dia-motion, 1)) ease !important;
         }
 
         &::-moz-range-track {
@@ -329,7 +280,7 @@
           background-color: white !important;
           opacity: 1 !important;
           transform: scale(var(--knob)) !important;
-          transition: transform 0.15s ease !important;
+          transition: transform calc(0.15s * var(--dia-motion, 1)) ease !important;
         }
       }
 
@@ -341,26 +292,22 @@
 
       /*noinspection CssInvalidFunction*/
       button {
-        transition: background-color 0.2s ease, box-shadow 0.2s ease !important;
+        transition: background-color calc(0.2s * var(--dia-motion, 1)) ease,
+                    box-shadow calc(0.2s * var(--dia-motion, 1)) ease !important;
         -moz-context-properties: fill;
         fill: light-dark(black, white) !important;
         border-radius: var(--dia-radius) !important;
         opacity: 1 !important;
-
-        &[disabled] {
-          cursor: default !important;
-
-          &::after {
-            display: none !important;
-          }
-        }
-
-        border-radius: var(--dia-radius) !important;
         background-color: var(--natsumi-sdl2-haze-button-idle-color) !important;
         box-shadow: var(--natsumi-sdl2-haze-button-idle-shadow);
 
         &[disabled] {
+          cursor: default !important;
           opacity: 0.5 !important;
+
+          &::after {
+            display: none !important;
+          }
         }
 
         &:not([disabled]) {
@@ -376,7 +323,7 @@
 
       /* The speed choices keep their shape: they have no glass of their own */
       .playback-rate-preset {
-        --natsumi-sdl2-haze-button-idle-color: rgba(255, 255, 255, 0.5);
+        --natsumi-sdl2-haze-button-idle-color: light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.16));
       }
 
       .controls-bottom-upper {
@@ -404,7 +351,8 @@
       bottom: 80px !important;
       right: 0 !important;
       display: block !important;
-      transition: opacity 0.3s ease, bottom 0.3s ease !important;
+      transition: opacity calc(0.3s * var(--dia-motion, 1)) ease,
+                  bottom calc(0.3s * var(--dia-motion, 1)) ease !important;
 
       .arrow {
         display: none !important;
@@ -493,6 +441,17 @@
   body:fullscreen {
     &:has(#controls:not([showing])) {
       cursor: none !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html, .player-holder {
+      animation: none !important;
+    }
+
+    *, *::before, *::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
     }
   }
 }

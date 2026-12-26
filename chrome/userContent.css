@@ -4,6 +4,7 @@
 
 @import "styles/settings.css";                         /* the same settings as the window */
 @import "styles/base/corners.css";                     /* rounded corners on Firefox's own pages */
+@import "styles/base/motion.css";                      /* respects "reduce motion" on Firefox's own pages */
 @import "styles/firefox-pages/settings-and-addons.css"; /* Settings and Add-ons */
 @import "styles/firefox-pages/error-pages.css";        /* "This site can't be reached" and others */
 @import "styles/firefox-pages/split-chooser.css";      /* choosing a tab for a new split view */

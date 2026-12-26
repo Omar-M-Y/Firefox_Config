@@ -13,7 +13,7 @@
   const tabbox = document.getElementById("tabbrowser-tabbox");
   const panels = document.getElementById("tabbrowser-tabpanels");
   if (!tabbox || !panels) return;
-  const { html } = ChromeUtils.importESModule(
+  const { html, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -111,7 +111,15 @@
     update();
   }
 
-  gBrowser.addTabsProgressListener({
+  function clear(browser) {
+    if (!browser || !progress.has(browser)) return;
+    progress.delete(browser);
+    const line = match().find(line => line.browser == browser);
+    if (line) hide(line);
+    update();
+  }
+
+  const progressListener = {
     onStateChange(browser, webProgress, request, flags) {
       if (!webProgress?.isTopLevel || !(flags & STATE_IS_NETWORK)) return;
       if (flags & STATE_START) start(browser);
@@ -120,13 +128,34 @@
     onProgressChange(browser, webProgress, request, curSelf, maxSelf, curTotal, maxTotal) {
       if (!webProgress?.isTopLevel || !(maxTotal > 0) || !progress.has(browser)) return;
       progress.set(browser, Math.max(progress.get(browser), (curTotal / maxTotal) * 0.95));
-      const line = match().find(line => line.browser == browser);
-      if (line) draw(line);
+      update();
     },
-  });
+  };
+  gBrowser.addTabsProgressListener(progressListener);
+
+  const onDiscarded = event => clear(event.target?.linkedBrowser);
+  const onCrashed = event => clear(event.target);
 
   // Another tab, or a split view opened, closed or changed: the lines of what's on screen now
   gBrowser.tabContainer.addEventListener("TabSelect", update);
+  gBrowser.tabContainer.addEventListener("TabBrowserDiscarded", onDiscarded);
+  panels.addEventListener("oop-browser-crashed", onCrashed);
   for (const type of ["TabSplitViewActivate", "TabSplitViewDeactivate"]) window.addEventListener(type, update);
-  new MutationObserver(update).observe(panels, { attributes: true, attributeFilter: ["splitview"] });
+  const panelObserver = new MutationObserver(update);
+  panelObserver.observe(panels, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["splitview", "class"],
+  });
+
+  onClose(() => {
+    clearInterval(creep);
+    clearTimeout(mainLine.hideTimer);
+    for (const line of sideLines.values()) clearTimeout(line.hideTimer);
+    panelObserver.disconnect();
+    gBrowser.tabContainer.removeEventListener("TabBrowserDiscarded", onDiscarded);
+    panels.removeEventListener("oop-browser-crashed", onCrashed);
+    try { gBrowser.removeTabsProgressListener(progressListener); } catch (e) {}
+  });
 })();

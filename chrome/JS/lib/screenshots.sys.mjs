@@ -21,11 +21,16 @@ if (!ScreenshotsUtils.__diaCard) {
     if (!card) return takeScreenshot.call(this, browser, type);
     let picture;
     try {
+      const area = await (type == "FullPage" ? this.fetchFullPageBounds(browser) : this.fetchVisibleBounds(browser));
+      const canvas = await this.createCanvas(area, browser);
+      if (!browser?.isConnected) return;
+      if (!canvas) throw new Error("screenshot canvas was empty");
+      picture = await canvas.convertToBlob();
+      if (!browser?.isConnected) return;
       this.closePanel(browser);
       this.closeOverlay(browser, { doNotResetMethods: true, highlightRegions: true });
-      const area = await (type == "FullPage" ? this.fetchFullPageBounds(browser) : this.fetchVisibleBounds(browser));
-      picture = await (await this.createCanvas(area, browser)).convertToBlob();
     } catch (e) {
+      if (!browser?.isConnected) return;
       console.error("[Screenshot card] using Firefox's own preview:", e);
       return takeScreenshot.call(this, browser, type);
     }
@@ -46,7 +51,17 @@ if (!ScreenshotsUtils.__diaCard) {
   ScreenshotsUtils.downloadScreenshotFromRegion = async function (title, region, browser) {
     const card = cardFor(browser);
     if (!card) return downloadScreenshotFromRegion.call(this, title, region, browser);
-    const picture = await (await this.createCanvas(region, browser)).convertToBlob();
-    return card(picture, browser, "save");
+    try {
+      const canvas = await this.createCanvas(region, browser);
+      if (!browser?.isConnected) return;
+      if (!canvas) throw new Error("screenshot canvas was empty");
+      const picture = await canvas.convertToBlob();
+      if (!browser?.isConnected) return;
+      return await card(picture, browser, "save", title);
+    } catch (e) {
+      if (!browser?.isConnected) return;
+      console.error("[Screenshot card] using Firefox's own download:", e);
+      return downloadScreenshotFromRegion.call(this, title, region, browser);
+    }
   };
 }

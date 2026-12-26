@@ -13,7 +13,10 @@
 
 (function () {
   if (!window.gBrowser) return;
-  const { cleanLink } = ChromeUtils.importESModule("chrome://userscripts/content/lib/clean_links.sys.mjs");
+  window.__diaCleanLinks = true;
+  const { cleanLink, patchContextMenuCopyLink } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/clean_links.sys.mjs"
+  );
 
   // ---------- Address bar ----------
   // Firefox asks this for the text to copy; only a whole web address is cleaned, a
@@ -23,6 +26,10 @@
     const original = urlbar._getSelectedValueForClipboard;
     urlbar._getSelectedValueForClipboard = function (...args) {
       const value = original.apply(this, args);
+      const input = this.inputField;
+      if (input && (input.selectionStart !== 0 || input.selectionEnd !== input.value.length)) {
+        return value;
+      }
       try {
         return cleanLink(value);
       } catch (e) {
@@ -33,23 +40,9 @@
   }
 
   // ---------- Right-click > Copy Link ----------
-  // (one menu for every window, so it's changed once)
+  // (one menu for every window, so it's changed once in the shared module realm)
   try {
-    const { nsContextMenu } = ChromeUtils.importESModule("chrome://browser/content/nsContextMenu.sys.mjs");
-    const proto = nsContextMenu.prototype;
-    if (!proto.__diaCleanCopy) {
-      const copyLink = proto.copyLink;
-      proto.copyLink = function (url = this.linkURL) {
-        let link = url;
-        try {
-          link = cleanLink(url);
-        } catch (e) {
-          console.error("[Clean links]", e);
-        }
-        return copyLink.call(this, link);
-      };
-      proto.__diaCleanCopy = true;
-    }
+    patchContextMenuCopyLink();
   } catch (e) {
     console.error("[Clean links] couldn't change Copy Link:", e);
   }

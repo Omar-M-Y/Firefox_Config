@@ -8,6 +8,9 @@
 
 (function () {
   if (!window.gBrowser) return;
+  const { pageAddress, onClose } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/helpers.sys.mjs"
+  ).helpersFor(window);
   const { coloursOf } = ChromeUtils.importESModule("chrome://userscripts/content/lib/colours.sys.mjs");
   const root = document.documentElement;
   const NONE = { hue: 0, chroma: 0 };
@@ -26,11 +29,12 @@
   function update() {
     const tab = gBrowser.selectedTab;
     const switched = tab !== shownFor;
-    const icon = /^https?$/.test(tab.linkedBrowser?.currentURI?.scheme) ? tab.getAttribute("image") : null;
+    const isWeb = /^https?:/i.test(pageAddress(tab.linkedBrowser));
+    const icon = isWeb ? tab.getAttribute("image") : null;
     clearTimeout(waiting);
     // Firefox takes the icon away for a moment while a page loads. Keep the colour until
     // the new one arrives, or until it's clear there isn't one.
-    if (!icon && !switched) {
+    if (!icon && !switched && isWeb) {
       if (wanted) waiting = setTimeout(tab.hasAttribute("busy") ? update : () => use(null), 1000);
       return;
     }
@@ -61,7 +65,12 @@
   gBrowser.tabContainer.addEventListener("TabAttrModified", event => {
     if (event.target === gBrowser.selectedTab) update();
   });
-  gBrowser.addProgressListener({ onLocationChange: () => setTimeout(update) });
+  const progressListener = { onLocationChange: () => setTimeout(update) };
+  gBrowser.addProgressListener(progressListener);
+  onClose(() => {
+    clearTimeout(waiting);
+    try { gBrowser.removeProgressListener(progressListener); } catch (e) {}
+  });
   show(NONE);
   update();
 })();

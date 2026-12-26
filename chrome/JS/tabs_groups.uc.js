@@ -13,7 +13,7 @@
 
 (function () {
   if (!window.gBrowser) return;
-  const { whenReady } = ChromeUtils.importESModule(
+  const { whenReady, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -24,45 +24,83 @@
   // tab that opens.
   let joinGroup = null;
   let joinTimer = 0;
-  function remember() {
+  let clearTimer = 0;
+  let rehookTimer = 0;
+
+  function forget() {
     joinGroup = null;
+    clearTimeout(joinTimer);
+    clearTimeout(clearTimer);
+  }
+
+  function remember() {
+    forget();
     if (!Services.prefs.getBoolPref(PREF, true)) return;
     const tab = gBrowser.selectedTab;
     if (!tab?.group || tab.pinned) return;
     joinGroup = tab.group;
-    clearTimeout(joinTimer);
     // The command bar may stay open a while (you're typing), so this lasts a few minutes
     joinTimer = setTimeout(() => (joinGroup = null), 5 * 60 * 1000);
   }
-  // Hooked in after start-up, so it wraps the command bar (commandbar.uc.js) too
+  // Hooked right away and re-checked after start-up in case commandbar.uc.js wraps it later
   function hook() {
     if (!window.BrowserCommands?.openTab || BrowserCommands.openTab.__diaGroups) return;
     const openTab = BrowserCommands.openTab;
     BrowserCommands.openTab = function (...args) {
-      remember();
+      if (document.documentElement.hasAttribute("commandbar-open")) forget();
+      else remember();
       return openTab.apply(this, args);
     };
     BrowserCommands.openTab.__diaGroups = true;
   }
-  whenReady(() => setTimeout(hook, 500));
+  whenReady(() => {
+    hook();
+    rehookTimer = setTimeout(hook, 500);
+  });
 
   // The command bar closed without opening anything: forget it
-  new MutationObserver(() => {
-    if (!document.documentElement.hasAttribute("commandbar-open")) setTimeout(() => (joinGroup = null), 400);
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["commandbar-open"] });
+  const observer = new MutationObserver(() => {
+    if (!document.documentElement.hasAttribute("commandbar-open")) {
+      clearTimeout(clearTimer);
+      clearTimer = setTimeout(() => (joinGroup = null), 400);
+    }
+  });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["commandbar-open"] });
+
+  onClose(() => {
+    forget();
+    clearTimeout(rehookTimer);
+    observer.disconnect();
+  });
 
   // Moved to a tab outside the group in the meantime: forget it
   gBrowser.tabContainer.addEventListener("TabSelect", () => {
-    if (joinGroup && gBrowser.selectedTab.group != joinGroup) joinGroup = null;
+    if (joinGroup && gBrowser.selectedTab.group != joinGroup) forget();
   });
+
+  function sameSpace(a, b) {
+    if (!a || !b) return false;
+    if (window.diaSpaces?.idOf) return window.diaSpaces.idOf(a) == window.diaSpaces.idOf(b);
+    return a.userContextId == b.userContextId;
+  }
 
   gBrowser.tabContainer.addEventListener("TabOpen", e => {
     const tab = e.target;
     const group = joinGroup;
     if (!group) return;
-    joinGroup = null;
-    if (tab.group || tab.pinned || !group.isConnected) return;
-    if (tab.userContextId != group.tabs[0]?.userContextId) return; // it opened in another space
+    if (e.detail?.fromExternal || e.detail?.adoptedBy) return;
+    const barOpen = document.documentElement.hasAttribute("commandbar-open");
+    if (barOpen && tab.openerTab && tab.openerTab != gBrowser.selectedTab) return;
+    if (!group.isConnected) {
+      forget();
+      return;
+    }
+    if (tab.group || tab.pinned) return;
+    if (!sameSpace(tab, group.tabs[0])) {
+      if (!barOpen) forget();
+      return; // it opened in another space
+    }
+    if (!barOpen) forget();
     try {
       group.addTabs([tab]);
     } catch (err) {

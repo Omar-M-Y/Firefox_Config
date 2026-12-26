@@ -31,6 +31,16 @@
   const resize = px => {
     panel.style.width = `${Math.round(Math.max(200, Math.min(px, window.innerWidth * 0.75)))}px`;
   };
+  const save = () => {
+    try {
+      const px = Math.round(width());
+      panel.style.width = `${px}px`;
+      Services.xulStore.setValue(document.documentURI, panel.id, "width", String(px));
+      Services.xulStore.setValue(document.documentURI, panel.id, "style", panel.getAttribute("style") || `width: ${px}px;`);
+      window.SidebarController?.saveWidth?.();
+      edge.dispatchEvent(new Event("command", { bubbles: true }));
+    } catch (e) {}
+  };
 
   let drag = null;
 
@@ -43,7 +53,11 @@
     if (drag) resize(drag.width + (event.clientX - drag.x) * drag.direction);
   });
   for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    edge.addEventListener(end, () => (drag = null));
+    edge.addEventListener(end, () => {
+      if (!drag) return;
+      drag = null;
+      save();
+    });
   }
 
   // Keeps Firefox's own dragging out of it
@@ -59,5 +73,6 @@
     event.preventDefault();
     event.stopImmediatePropagation();
     resize(width() + step * direction());
+    save();
   }, true);
 })();

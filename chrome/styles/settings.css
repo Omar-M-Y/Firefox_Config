@@ -56,7 +56,7 @@
     --dia-sidebar-slide: calc(650ms * var(--dia-motion));
     --dia-sidebar-out: var(--dur-ui);
     /* the toolbar changing colour from one site to the next. 0s: at once */
-    --dia-colour-fade: 200ms;
+    --dia-colour-fade: calc(200ms * var(--dia-motion));
 
     /* ==================== 3 Text ==================== */
     --dia-text-small: 11px;

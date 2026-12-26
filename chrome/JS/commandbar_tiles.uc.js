@@ -12,15 +12,15 @@
 // ==/UserScript==
 
 (function () {
-  const { html, xul, addCommands } = ChromeUtils.importESModule(
+  const { html, xul, addCommands, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
   if (typeof gURLBar == "undefined") return;
-  window.__diaCommandBarTiles = true; // for update_check.uc.js
 
   const urlbar = document.getElementById("urlbar");
   if (!urlbar) return;
+  window.__diaCommandBarTiles = true; // for update_check.uc.js
   const { DiaTiles } = ChromeUtils.importESModule("chrome://userscripts/content/lib/tiles.sys.mjs");
   const root = document.documentElement;
   const inCommandBar = () => root.hasAttribute("commandbar-open");
@@ -40,19 +40,24 @@
       el.toggleAttribute("selected", i == index);
       el.setAttribute("aria-selected", i == index);
     });
-    if (index >= 0) {
+    if (index >= 0 && row?.children[index]) {
       gURLBar.inputField.setAttribute("aria-activedescendant", row.children[index].id);
+    } else {
+      gURLBar.inputField?.removeAttribute("aria-activedescendant");
     }
   }
 
-  function open(tile, behind) {
-    const inNewTab = window.diaOpensInNewTab?.(); // (commandbar.uc.js)
+  function open(tile, behind, flip = false) {
+    if (!tile) return;
+    const inNewTab = !!window.diaOpensInNewTab?.(); // (commandbar.uc.js)
     if (behind) {
       openTrustedLinkIn(tile.url, "tab", { inBackground: true });
       return;
     }
-    const where = inNewTab && !gBrowser.selectedTab.isEmpty ? "tab" : "current";
-    // Close the bar first, as Esc does
+    let where = inNewTab && !gBrowser.selectedTab.isEmpty ? "tab" : "current";
+    if (flip) where = where == "tab" ? "current" : "tab";
+    // Close the bar first, as Esc does, without reverting the URL on blur
+    window.diaMarkCommandBarPick?.();
     try { gURLBar.view.close(); } catch (e) {}
     try { gURLBar.handleRevert(); } catch (e) {}
     gBrowser.selectedBrowser.focus();
@@ -94,7 +99,10 @@
       const img = html("img", { src: "page-icon:https://no-icon.invalid/" });
       await img.decode();
       return pixels(img).join();
-    })());
+    })().catch(() => {
+      globe = null;
+      return null;
+    }));
   }
   async function shadeOf(img) {
     if (shades.has(img.src)) return shades.get(img.src);
@@ -102,7 +110,8 @@
     try {
       await img.decode();
       const data = pixels(img);
-      if (data.join() == (await globePixels())) return -1; // not kept: it may get an icon later
+      const globeData = await globePixels();
+      if (globeData && data.join() == globeData) return -1; // not kept: it may get an icon later
       let sum = 0, n = 0;
       for (let i = 0; i < data.length; i += 4) {
         if (data[i + 3] < 128) continue;
@@ -119,8 +128,10 @@
   }
   async function backing(box, img) {
     const shade = await shadeOf(img);
-    if (shade < 0 || !box.isConnected) return;
-    const [r, g, b] = getComputedStyle(row).color.match(/[\d.]+/g).map(Number);
+    if (shade < 0 || !box.isConnected || !row?.isConnected || !inCommandBar()) return;
+    const rgb = getComputedStyle(row).color.match(/[\d.]+/g);
+    if (!rgb || rgb.length < 3) return;
+    const [r, g, b] = rgb.map(Number);
     const darkBar = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.5; // light text
     if (darkBar && shade < 0.25) box.setAttribute("backing", "light");
     else if (!darkBar && shade > 0.88) box.setAttribute("backing", "dark");
@@ -152,6 +163,13 @@
   }
 
   // ---------- Right-click menu ----------
+  function afterMenuChange() {
+    draw();
+    if (inCommandBar() && gURLBar.view?.isOpen) {
+      gURLBar.startQuery({ allowAutofill: false, event: null });
+    }
+  }
+
   function openMenu(tile, event) {
     if (!menu) {
       menu = xul(
@@ -159,9 +177,12 @@
         { id: "dia-cb-tile-menu" },
         xul("menuitem", {
           id: "dia-cb-tile-pin",
-          oncommand: () => DiaTiles.pin(menuTile.host, !menuTile.pinned).then(draw),
+          oncommand: () => DiaTiles.pin(menuTile.host, !menuTile.pinned).then(afterMenuChange),
         }),
-        xul("menuitem", { id: "dia-cb-tile-hide", oncommand: () => DiaTiles.hide(menuTile.host).then(draw) })
+        xul("menuitem", {
+          id: "dia-cb-tile-hide",
+          oncommand: () => DiaTiles.hide(menuTile.host).then(afterMenuChange),
+        })
       );
       urlbar.append(menu); // inside the bar, so using it doesn't count as clicking away
     }
@@ -173,7 +194,18 @@
 
   // ---------- Keyboard ----------
   urlbar.addEventListener("keydown", event => {
-    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || !showing()) return;
+    if (event.isComposing || !showing()) return;
+    const modified = event.ctrlKey || event.altKey || event.metaKey || event.shiftKey;
+    if (modified) {
+      if (selected >= 0 && event.key == "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        const behind = event.ctrlKey || event.metaKey;
+        const flip = !behind && event.altKey;
+        open(drawn[selected], behind, flip);
+      }
+      return;
+    }
     const last = row.children.length - 1;
     const stop = () => {
       event.preventDefault();
@@ -204,7 +236,6 @@
       case "ArrowUp":
         stop();
         select(-1);
-        gURLBar.inputField.removeAttribute("aria-activedescendant");
         break;
       case "Enter":
         stop();
@@ -217,7 +248,7 @@
   urlbar.addEventListener("input", () => selected >= 0 && select(-1));
 
   // ---------- When ----------
-  new MutationObserver(() => {
+  const observer = new MutationObserver(() => {
     if (inCommandBar()) {
       draw();
       if (!DiaTiles.current) DiaTiles.refresh().then(draw);
@@ -226,7 +257,9 @@
       // For the next time, so the tiles never change while you look at them
       setTimeout(() => inCommandBar() || DiaTiles.refresh(), 1500);
     }
-  }).observe(root, { attributes: true, attributeFilter: ["commandbar-open"] });
+  });
+  observer.observe(root, { attributes: true, attributeFilter: ["commandbar-open"] });
+  onClose(() => observer.disconnect());
   setTimeout(() => DiaTiles.current ?? DiaTiles.refresh(), 2500);
 
   addCommands(() =>

@@ -150,7 +150,7 @@
     .dia-download[unknown-size] > &
     {
         scale: 1;
-        animation: dia-download-pulse 1.4s ease-in-out infinite alternate;
+        animation: dia-download-pulse calc(1.4s * var(--dia-motion)) ease-in-out infinite alternate;
     }
 }
 
@@ -158,4 +158,12 @@
 {
     from { opacity: 0.25; }
     to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    .dia-download[unknown-size] > .dia-download-progress
+    {
+        animation: none;
+    }
 }

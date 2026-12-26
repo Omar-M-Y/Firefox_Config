@@ -19,12 +19,15 @@ const KEYS = { "-": "Minus", "=": "Equal", "\\": "Backslash", Left: "ArrowLeft",
 
 function matches(event, shortcut, held) {
   const parts = shortcut.split("+");
-  const key = parts.pop();
+  let key = parts.pop();
+  if (key.length == 1 && /[a-z]/i.test(key)) key = key.toUpperCase();
   const code = KEYS[key] ?? (/^\d$/.test(key) ? `Digit${key}` : `Key${key}`);
   // On UK and other European keyboards, \ is a key of its own next to the left Shift
   const otherBackslash = key == "\\" && event.code == "IntlBackslash" && (event.key == "\\" || event.key == "|");
   if ((event.code != code && !otherBackslash) || event.shiftKey != parts.includes("Shift")) return false;
   const main = IS_MAC ? event.metaKey : event.ctrlKey;
+  const otherMain = IS_MAC ? event.ctrlKey : event.metaKey;
+  if (otherMain) return false;
   if (!parts.includes("Alt")) return main && !event.altKey;
   // On Windows with keyboards like UK English, Ctrl+Alt is AltGr: where that types a
   // letter (Ctrl+Alt+A is "á"), Firefox reports AltGr instead of Ctrl and Alt. With the
@@ -43,9 +46,10 @@ function heldKeys(window) {
       held.ctrl = down;
       if (down && !event.repeat) ctrlAt = event.timeStamp;
     } else if (IS_WINDOWS && event.code == "AltRight") {
-      held.altGr = down;
+      const isAltGr = event.key == "AltGraph" || event.getModifierState("AltGraph");
+      held.altGr = down && isAltGr;
       // Windows sends a Ctrl of its own just before AltGr: not one you're holding
-      if (down && event.timeStamp - ctrlAt < 20) held.ctrl = false;
+      if (down && isAltGr && event.timeStamp - ctrlAt < 20) held.ctrl = false;
     }
   };
   window.addEventListener("keydown", event => note(event, true), true);
@@ -89,9 +93,14 @@ function siteOf(address) {
 /** The address of the page in a browser. In reading mode, the page's own instead of
     "about:reader?url=..." */
 function pageAddress(browser) {
-  const address = browser.currentURI?.displaySpec ?? "";
+  const address = browser?.currentURI?.displaySpec ?? "";
   const [, article] = address.match(/^about:reader\?url=([^&]+)/) ?? [];
-  return article ? decodeURIComponent(article) : address;
+  if (!article) return address;
+  try {
+    return decodeURIComponent(article);
+  } catch (e) {
+    return article;
+  }
 }
 
 /**
@@ -99,8 +108,13 @@ function pageAddress(browser) {
  * dragging, when the file isn't there any more.
  */
 function dragFile(event, path) {
-  const file = new FileUtils.File(path);
-  if (!file.exists()) {
+  let file;
+  try {
+    file = path ? new FileUtils.File(path) : null;
+  } catch (e) {
+    file = null;
+  }
+  if (!file?.exists()) {
     event.preventDefault();
     return false;
   }
@@ -144,12 +158,17 @@ async function pictureOfPage(browser, { scale, area = null, background = "white"
   const page = browser?.browsingContext?.currentWindowGlobal;
   if (!page) return null;
   const bitmap = await page.drawSnapshot(area, scale, background);
-  const canvas = browser.ownerDocument.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
-  canvas.width = bitmap.width;
-  canvas.height = Math.min(bitmap.height, maxHeight);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0);
-  bitmap.close?.();
-  return canvas;
+  if (!bitmap) return null;
+  try {
+    if (!bitmap.width || !bitmap.height) return null;
+    const canvas = browser.ownerDocument.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+    canvas.width = bitmap.width;
+    canvas.height = Math.min(bitmap.height, maxHeight);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    return canvas;
+  } finally {
+    bitmap.close?.();
+  }
 }
 
 // ---------- For one window ----------
@@ -184,19 +203,26 @@ export function helpersFor(window) {
       return;
     }
     const topic = "browser-delayed-startup-finished";
+    let pending = true;
+    const cleanup = () => {
+      if (!pending) return;
+      pending = false;
+      try { Services.obs.removeObserver(observer, topic); } catch (e) {}
+    };
     const observer = subject => {
       if (subject?.document !== document) return;
-      Services.obs.removeObserver(observer, topic);
+      cleanup();
       run();
     };
     Services.obs.addObserver(observer, topic);
+    onClose(cleanup);
   }
 
   /** Runs `run` when the shortcut is pressed. Return false from it to leave the key alone. */
   function onShortcut(shortcut, run) {
     const held = heldKeys(window);
     window.addEventListener("keydown", event => {
-      if (!matches(event, shortcut, held) || run(event) === false) return;
+      if (event.repeat || !matches(event, shortcut, held) || run(event) === false) return;
       event.preventDefault();
       event.stopPropagation();
     }, true);
@@ -220,6 +246,7 @@ export function helpersFor(window) {
         else messages.pageSize.disconnect();
       };
       messages.pageSize = new window.ResizeObserver(messages.follow);
+      onClose(() => messages.pageSize.disconnect());
       window.gBrowser?.tabContainer.addEventListener("TabSelect", messages.follow);
       for (const type of ["findbaropen", "findbarclose"]) window.addEventListener(type, messages.follow);
     }
@@ -229,13 +256,14 @@ export function helpersFor(window) {
     const middle = page.left + page.width / 2;
     let top = page.top + 16;
 
-    // Below the find bar where there's no room beside it
+    // Below the floating find bar when it sits at the top and there's no room beside it
     const container = browser?.closest(".browserContainer");
     const findBar = container?.querySelector(":scope > findbar:not([hidden])");
     if (findBar) {
       const bar = findBar.getBoundingClientRect();
       const HALF_A_MESSAGE = 110;
-      if (bar.left < middle + HALF_A_MESSAGE) top = Math.max(top, page.top + findBar.offsetTop + findBar.offsetHeight + 8);
+      const atTop = bar.top < page.top + page.height / 2;
+      if (atTop && bar.left < middle + HALF_A_MESSAGE) top = Math.max(top, bar.bottom + 8);
     }
     messages.style.left = middle + "px";
     messages.style.top = top + "px";
@@ -259,7 +287,10 @@ export function helpersFor(window) {
     message.textContent = text;
     message.setAttribute("show", "");
     window.clearTimeout(message.hideTimer);
-    message.hideTimer = window.setTimeout(() => message.removeAttribute("show"), 1400);
+    message.hideTimer = window.setTimeout(() => {
+      message.removeAttribute("show");
+      messages.follow?.();
+    }, 1400);
   }
 
   /** The place in the bottom corner where cards go (downloads, screenshots). */
@@ -283,10 +314,48 @@ export function helpersFor(window) {
   const cssValue = name => window.getComputedStyle(root).getPropertyValue(name).trim();
 
   /** An animation time from styles/settings.css in milliseconds: cssTime("--dur-ui") */
+  function parseCssTime(raw) {
+    let expr = String(raw || "").trim();
+    if (!expr) return 0;
+    const evalSimple = str => {
+      const addTerms = str.trim().split(/\s+(?=[+-]\s)/);
+      if (addTerms.length > 1) {
+        return addTerms.reduce((sum, term) => {
+          const sign = term.startsWith("-") ? -1 : 1;
+          return sum + sign * evalSimple(term.replace(/^[+-]\s*/, ""));
+        }, 0);
+      }
+      const mulMatch = str.trim().split(/\s*([*/])\s*/);
+      if (mulMatch.length > 1) {
+        let val = evalSimple(mulMatch[0]);
+        for (let i = 1; i < mulMatch.length; i += 2) {
+          const op = mulMatch[i];
+          const rhs = evalSimple(mulMatch[i + 1]);
+          val = op == "/" ? (rhs ? val / rhs : 0) : val * rhs;
+        }
+        return val;
+      }
+      const m = str.trim().match(/^([+-]?[\d.]+)(ms|s)?$/i);
+      if (!m) return 0;
+      const n = parseFloat(m[1]);
+      return m[2]?.toLowerCase() == "s" ? n * 1000 : n;
+    };
+    while (/(max|min|calc)\(([^()]*)\)/i.test(expr)) {
+      expr = expr.replace(/(max|min|calc)\(([^()]*)\)/gi, (_, fn, inner) => {
+        const name = fn.toLowerCase();
+        if (name == "max" || name == "min") {
+          const vals = inner.split(",").map(evalSimple);
+          return `${Math[name](...vals)}ms`;
+        }
+        return `${evalSimple(inner)}ms`;
+      });
+    }
+    const result = evalSimple(expr);
+    return Number.isFinite(result) ? Math.max(0, result) : 0;
+  }
+
   function cssTime(name) {
-    // "180ms", or "calc(180ms * 1)" with the speed of all animations
-    const numbers = cssValue(name).match(/[\d.]+/g) ?? [0];
-    return numbers.reduce((total, number) => total * number, 1);
+    return parseCssTime(cssValue(name));
   }
 
   /** The speed of all animations (--dia-motion): 1 = normal, 0 = none. */

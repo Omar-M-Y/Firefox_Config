@@ -23,16 +23,36 @@
   urlbar.addEventListener(
     "wheel",
     event => {
-      // Leave scrolling alone in the suggestions list / command bar
-      if (gURLBar.view?.isOpen || urlbar.hasAttribute("commandbar")) return;
+      // Leave scrolling alone in the suggestions list / command bar, with modifiers,
+      // or when scrolling horizontally through focused address text
+      if (
+        gURLBar.view?.isOpen ||
+        urlbar.hasAttribute("commandbar") ||
+        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+        (urlbar.hasAttribute("focused") && !event.deltaY && event.deltaX)
+      ) {
+        return;
+      }
+
+      const raw = event.deltaY || event.deltaX;
+      if (!raw) return;
 
       event.preventDefault();
+
+      const now = performance.now();
+      if (now - lastSwitch < MIN_GAP_MS) {
+        total = 0;
+        return;
+      }
 
       // Lines or pages (most mouse wheels) count as a full step each
       const delta =
         event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
-          ? event.deltaY || event.deltaX
-          : Math.sign(event.deltaY || event.deltaX) * STEP_PIXELS;
+          ? raw
+          : Math.sign(raw) * STEP_PIXELS;
+
+      // Reset accumulated scroll if direction reverses
+      if (total && Math.sign(delta) !== Math.sign(total)) total = 0;
       total += delta;
 
       // Forget a half-finished scroll after a short pause
@@ -40,8 +60,6 @@
       resetTimer = setTimeout(() => (total = 0), 250);
 
       if (Math.abs(total) < STEP_PIXELS) return;
-      const now = performance.now();
-      if (now - lastSwitch < MIN_GAP_MS) return;
 
       // Scrolling up/forward (negative) goes right to the next tab; down goes left
       const direction = total < 0 ? 1 : -1;

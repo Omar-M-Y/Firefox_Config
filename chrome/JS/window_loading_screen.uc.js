@@ -12,7 +12,7 @@
 (function () {
   const root = document.documentElement;
   if (root.id != "main-window") return;
-  const { whenReady, isPrivate } = ChromeUtils.importESModule(
+  const { whenReady, onClose, isPrivate } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -21,12 +21,28 @@
   const MAX_WAIT_MS = 2500; // lift by then whatever happens
 
   let lifted = false;
+  let observer = null;
+  let settleTimer = null;
+  let maxTimer = null;
+
+  function cleanup() {
+    clearTimeout(settleTimer);
+    clearTimeout(maxTimer);
+    settleTimer = null;
+    maxTimer = null;
+    observer?.disconnect();
+    observer = null;
+  }
+
   function lift() {
     if (lifted) return;
     lifted = true;
+    cleanup();
     // two frames, so the final colours have been painted under the screen
     requestAnimationFrame(() => requestAnimationFrame(() => root.setAttribute("dia-ready", "")));
   }
+
+  onClose(cleanup);
 
   async function adaptiveIsOn() {
     try {
@@ -40,30 +56,25 @@
   }
 
   function windowReady() {
-    setTimeout(lift, MAX_WAIT_MS);
+    maxTimer = setTimeout(lift, MAX_WAIT_MS);
 
     // The extension paints the window as a theme: the window gets the extension's name as
     // its theme and the colours as style properties. Wait for that, then for the changes
     // to stop (it can repaint once more with the page's own colour).
     const painted = () => root.getAttribute("theme-effective-id") == ADAPTIVE_ID;
-    let settleTimer = null;
     const settle = () => {
-      if (!painted()) return;
+      if (!painted() || lifted) return;
       clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => {
-        observer.disconnect();
-        lift();
-      }, SETTLE_MS);
+      settleTimer = setTimeout(lift, SETTLE_MS);
     };
-    const observer = new MutationObserver(settle);
+    observer = new MutationObserver(settle);
     observer.observe(root, { attributes: true, attributeFilter: ["theme-effective-id", "style"] });
     settle(); // already painted before this point
 
     // Without the extension there's nothing to wait for. (Asked last: Firefox's list of
     // add-ons can take a second or two to answer.)
     adaptiveIsOn().then(on => {
-      if (on) return;
-      observer.disconnect();
+      if (on || lifted) return;
       lift();
     });
   }

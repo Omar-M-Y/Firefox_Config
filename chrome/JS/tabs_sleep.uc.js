@@ -17,9 +17,10 @@
 
 (function () {
   if (!window.gBrowser) return;
-  const { onClose } = ChromeUtils.importESModule(
+  const { onClose, isPrivate } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
+  if (isPrivate) return;
   const { typedIn, watchTyping } = ChromeUtils.importESModule("chrome://userscripts/content/lib/typed_text.sys.mjs");
   watchTyping(window);
 
@@ -51,6 +52,7 @@
       !tab.pinned &&
       tab.getAttribute("dia-pin") != "away" && // pinned in another space (tabs_spaces.uc.js)
       !tab.closing &&
+      !tab.undiscardable &&
       !tab.hasAttribute("pending") && // already asleep (or never loaded)
       tab.linkedBrowser?.isConnected &&
       !tab.soundPlaying &&
@@ -62,22 +64,36 @@
     );
   }
 
+  let checking = false;
+
   async function check() {
+    if (checking) return;
     const mins = Services.prefs.getIntPref(PREF, DEFAULT_MINUTES);
     if (mins <= 0) return;
-    const now = Date.now();
-    const limit = mins * 60 * 1000;
-    let count = 0;
-    for (const tab of [...gBrowser.tabs]) {
-      if (!canSleep(tab, now, limit)) continue;
-      try {
-        if ((await typedIn(tab)).rich || !tab.isConnected || !canSleep(tab, now, limit)) continue;
-        if (gBrowser.discardBrowser(tab)) count++;
-      } catch (e) {
-        console.error("[Tab sleep]", e);
+    checking = true;
+    try {
+      const now = Date.now();
+      const limit = mins * 60 * 1000;
+      let count = 0;
+      for (const tab of [...gBrowser.tabs]) {
+        if (window.closed) return;
+        if (!canSleep(tab, now, limit)) continue;
+        try {
+          if ((await typedIn(tab)).rich || !tab.isConnected || !canSleep(tab, Date.now(), limit)) continue;
+          if (typeof gBrowser.prepareDiscardBrowser == "function") {
+            await gBrowser.prepareDiscardBrowser(tab);
+          }
+          if (window.closed) return;
+          if (!tab.isConnected || !canSleep(tab, Date.now(), limit)) continue;
+          if (gBrowser.discardBrowser(tab)) count++;
+        } catch (e) {
+          console.error("[Tab sleep]", e);
+        }
       }
+      if (count) console.log(`[Tab sleep] put ${count} tab${count == 1 ? "" : "s"} to sleep`);
+    } finally {
+      checking = false;
     }
-    if (count) console.log(`[Tab sleep] put ${count} tab${count == 1 ? "" : "s"} to sleep`);
   }
 
   const timer = setInterval(check, CHECK_EVERY_MS);
@@ -86,12 +102,17 @@
   // Right-click > Unload Tab
   const { explicitUnloadTabs } = gBrowser;
   gBrowser.explicitUnloadTabs = async function (tabs) {
-    const typed = await Promise.all(tabs.map(typedIn));
-    const losing = tabs.filter((tab, i) => typed[i].rich);
+    const nothing = { any: false, rich: false };
+    const typed = await Promise.all(
+      tabs.map(tab => typedIn(tab, { onTimeout: nothing }).catch(() => nothing))
+    );
+    const losing = tabs.filter((tab, i) => tab.isConnected && !tab.closing && typed[i].rich);
     if (losing.length) {
       const what = losing.length == 1 ? `"${losing[0].label}" has text you typed` : `${losing.length} tabs have text you typed`;
       if (!Services.prompt.confirm(window, "Unload tab", `${what}, and it will be lost. Unload anyway?`)) return undefined;
     }
+    tabs = tabs.filter(t => t.isConnected && !t.closing);
+    if (!tabs.length) return undefined;
     return explicitUnloadTabs.call(this, tabs);
   };
 })();

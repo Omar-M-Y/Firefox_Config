@@ -18,12 +18,16 @@
 
   const SHOW_MS = 2000;
   let timer = 0;
+  let shownBrowser = null;
 
   const percent = html("span", "dia-zoom-percent");
   const resetButton = html("button", {
     title: shortcutLabel("Ctrl+0"),
     onmousedown: event => event.preventDefault(), // the page keeps the cursor
-    onclick: () => FullZoom.resetFromURLBar(),
+    onclick: () => {
+      if (shownBrowser && shownBrowser != gBrowser.selectedBrowser) FullZoom.reset(shownBrowser);
+      else FullZoom.resetFromURLBar();
+    },
   }, "Reset");
   const message = html("div", {
     id: "dia-zoom",
@@ -46,11 +50,32 @@
 
   async function show(browser) {
     const normal = await ZoomUI.getGlobalValue(); // Settings > default zoom
-    if (browser != gBrowser.selectedBrowser) return;
+    if (!browser?.isConnected) return;
+    const selected = gBrowser.selectedBrowser;
+    const tab = gBrowser.getTabForBrowser(browser);
+    const inActiveSplit = !!tab?.splitview && tab.splitview === gBrowser.selectedTab?.splitview;
+    if (browser != selected && !inActiveSplit) return;
+    shownBrowser = browser;
     const zoom = Math.round(ZoomManager.getZoomForBrowser(browser) * 100);
     percent.textContent = `${zoom}%`;
     resetButton.hidden = zoom == Math.round(normal * 100);
     const messages = topMessages();
+    if (browser != selected) {
+      const page = browser.getBoundingClientRect();
+      if (page?.height) {
+        const middle = page.left + page.width / 2;
+        let top = page.top + 16;
+        const findBar = browser.closest(".browserContainer")?.querySelector(":scope > findbar:not([hidden])");
+        if (findBar) {
+          const bar = findBar.getBoundingClientRect();
+          if (bar.top < page.top + page.height / 2 && bar.left < middle + 110) {
+            top = Math.max(top, bar.bottom + 8);
+          }
+        }
+        messages.style.left = middle + "px";
+        messages.style.top = top + "px";
+      }
+    }
     if (!message.isConnected) messages.append(message);
     message.setAttribute("show", "");
     hideSoon();
@@ -63,7 +88,7 @@
     FullZoom[name] = function (...args) {
       const result = original.apply(this, args);
       const browser = (name == "setZoom" ? args[1] : args[0]) ?? gBrowser.selectedBrowser;
-      const ownZoom = browser.currentURI.spec.startsWith("about:reader") || this._isPDFViewer(browser);
+      const ownZoom = !browser || browser.currentURI?.spec?.startsWith("about:reader") || this._isPDFViewer(browser);
       if (!ownZoom) {
         Promise.resolve(name == "reset" ? result : null)
           .then(() => show(browser))

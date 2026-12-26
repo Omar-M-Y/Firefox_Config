@@ -16,7 +16,7 @@
         --dia-error-colour: light-dark(#5c606b, #c8ccd4);
         /* (these pages only show Firefox's own pictures, so not one from styles/icons) */
         --dia-error-sign: url("chrome://global/skin/icons/link.svg");
-        --focus-outline-color: var(--dia-page-accent) !important; /* round the main button */
+        --focus-outline-color: var(--dia-page-accent, light-dark(#5c606b, #c8ccd4)) !important; /* round the main button */
     }
 
     /* ---------- The card ---------- */
@@ -29,9 +29,9 @@
         margin: min(18vh, 150px) auto 40px !important;
         padding: 32px !important;
         border-radius: var(--dia-radius);
-        background-color: var(--dia-page-card);
+        background-color: var(--dia-page-card, light-dark(#ffffff, #212125));
         box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.07), rgb(0 0 0 / 0.2)),
-                    0 0 0 1px var(--dia-page-line);
+                    0 0 0 1px var(--dia-page-line, light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.08)));
     }
 
     /* ---------- The sign ---------- */
@@ -79,7 +79,8 @@
         {
             content: "";
             position: absolute;
-            inset: 32px auto auto 32px;
+            inset-block-start: 32px;
+            inset-inline-start: 32px;
         }
 
         > .title

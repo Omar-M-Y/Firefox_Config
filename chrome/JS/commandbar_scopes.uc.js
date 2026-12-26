@@ -12,12 +12,11 @@
 // ==/UserScript==
 
 (function () {
-  const { xul } = ChromeUtils.importESModule(
+  const { xul, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
   if (typeof gURLBar == "undefined") return;
-  window.__diaCommandBarScopes = true; // for update_check.uc.js
 
   const { UrlbarShared } = ChromeUtils.importESModule("chrome://browser/content/urlbar/UrlbarShared.mjs");
   const SOURCE = UrlbarShared.RESULT_SOURCE;
@@ -33,6 +32,7 @@
   // listened to on the bar itself and the chips are added when the command bar opens.
   const urlbar = document.getElementById("urlbar");
   if (!urlbar) return;
+  window.__diaCommandBarScopes = true; // for update_check.uc.js
   const inCommandBar = () => document.documentElement.hasAttribute("commandbar-open");
 
   function enter(scope, rest = "") {
@@ -71,22 +71,42 @@
         if (event.button != 0) return;
         event.preventDefault();
         event.stopPropagation();
-        enter(scope, gURLBar.value);
+        enter(scope, gURLBar.userTypedValue ?? "");
       });
       chips.append(chip);
     }
     container.append(chips);
   }
 
-  // [dia-empty] on the address bar, so the chips can hide once you type
+  // [dia-empty] on the address bar, so the chips can hide once you type or arrow into results
   function markEmpty() {
     urlbar.toggleAttribute("dia-empty", !gURLBar.value);
   }
   urlbar.addEventListener("input", markEmpty);
-  new MutationObserver(() => {
+  urlbar.addEventListener("keydown", event => {
+    if (event.key == "ArrowDown" || event.key == "ArrowUp") setTimeout(markEmpty, 0);
+  });
+
+  let selectionObserver = null;
+  function watchSelection() {
+    if (selectionObserver || !gURLBar.inputField) return;
+    selectionObserver = new MutationObserver(markEmpty);
+    selectionObserver.observe(gURLBar.inputField, {
+      attributes: true,
+      attributeFilter: ["aria-activedescendant"],
+    });
+  }
+
+  const openObserver = new MutationObserver(() => {
     if (inCommandBar()) {
       try { addChips(); } catch (e) { console.error("[command bar scopes] couldn't add the chips:", e); }
+      watchSelection();
     }
     markEmpty();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["commandbar-open"] });
+  });
+  openObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["commandbar-open"] });
+  onClose(() => {
+    openObserver.disconnect();
+    selectionObserver?.disconnect();
+  });
 })();

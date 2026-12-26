@@ -178,7 +178,7 @@
     translate: 0 -50%;
     background-image: linear-gradient(to right, color-mix(in srgb, var(--accent) 30%, transparent), var(--accent2));
     box-shadow: 0 0 6px color-mix(in srgb, var(--accent2) 60%, transparent);
-    transition: width 500ms linear, height var(--dur-micro) var(--ease-micro);
+    transition: width calc(500ms * var(--dia-motion)) linear, height var(--dur-micro) var(--ease-micro);
 
     .dia-media-seek[dragging] &
     {

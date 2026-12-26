@@ -8,7 +8,7 @@
      dia.pdf.compact-dynamic   true: the toolbar shrinks until you hover over it
      dia.pdf.material          "tinted-haze": toolbar tinted with the accent. "": plain */
 
-html[mozdisallowselectionprint] *
+html[mozdisallowselectionprint]
 {
     /* Corners: like --dia-radius in settings.css, which the PDF viewer can't see */
     --dia-radius: 10px;
@@ -67,6 +67,18 @@ html[mozdisallowselectionprint] *
   }
 }
 
+@keyframes properties-appear {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
 html[mozdisallowselectionprint] {
   &:has(head link:nth-of-type(1):is([href^="resource://pdf.js"], [href="chrome://global/skin/icons/pdf.svg"])) {
     #outerContainer {
@@ -74,16 +86,14 @@ html[mozdisallowselectionprint] {
     }
 
     /* Set material */
-    * {
-      --natsumi-material-background: var(--natsumi-mat-hz-background);
-      --natsumi-material-backdrop: var(--natsumi-mat-hz-backdrop);
-      --natsumi-material-border: var(--natsumi-mat-hz-border);
-      --natsumi-material-border-thin: var(--natsumi-mat-hz-border-thin);
-      --natsumi-material-shadow: var(--natsumi-mat-hz-shadow);
+    --natsumi-material-background: var(--natsumi-mat-hz-background);
+    --natsumi-material-backdrop: var(--natsumi-mat-hz-backdrop);
+    --natsumi-material-border: var(--natsumi-mat-hz-border);
+    --natsumi-material-border-thin: var(--natsumi-mat-hz-border-thin);
+    --natsumi-material-shadow: var(--natsumi-mat-hz-shadow);
 
-      @media -moz-pref("dia.pdf.material", "tinted-haze") {
-        --natsumi-material-background: var(--natsumi-mat-th-background);
-      }
+    @media -moz-pref("dia.pdf.material", "tinted-haze") {
+      --natsumi-material-background: var(--natsumi-mat-th-background);
     }
 
     /* Changed from Natsumi: Firefox's purple accent (current page, sliders, main buttons,
@@ -190,7 +200,6 @@ html[mozdisallowselectionprint] {
         content: "";
         width: 100%;
         height: 36px;
-        background: red;
         position: absolute;
         border-radius: var(--dia-radius);
         margin-left: -4px;
@@ -313,15 +322,11 @@ html[mozdisallowselectionprint] {
       background-color: var(--natsumi-sdl2-haze-button-idle-color) !important;
 
       &:hover {
-        background-color: var(--natsumi-button-hover-color) !important;
-
         background-color: var(--natsumi-sdl2-haze-button-hover-color) !important;
       }
 
       &.toggled, &:active {
-        background-color: var(--natsumi-button-active-color) !important;
         box-shadow: 0 0 4px rgba(0, 0, 0, 0.3);
-
         background-color: var(--natsumi-sdl2-haze-button-active-color) !important;
       }
 
@@ -567,6 +572,13 @@ html[mozdisallowselectionprint] {
         @media (prefers-color-scheme: dark) {
           background-color: #363636 !important;
         }
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0s !important;
+        animation-duration: 0s !important;
       }
     }
   }

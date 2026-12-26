@@ -5,7 +5,7 @@
 /* ---------- One row ----------
    With one tab there's no tab bar: the window buttons sit at the end of the toolbar instead.
    Open a second tab and it's back to two rows, like a normal window. */
-:root[littlefox] #navigator-toolbox:not(:has(.tabbrowser-tab:not([hidden]) ~ .tabbrowser-tab:not([hidden])))
+:root[littlefox] #navigator-toolbox:not(:has(.tabbrowser-tab:not([hidden]) ~ .tabbrowser-tab:not([hidden]), tab-group .tabbrowser-tab:not([hidden])))
 {
     #TabsToolbar
     {

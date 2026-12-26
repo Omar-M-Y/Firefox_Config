@@ -4,6 +4,8 @@
    your space's colour. (JS/toolbar_theme_blend.uc.js sets [dia-theme-blend] and the
    --dia-blend-... that aren't in settings.css. A theme that Firefox shows by itself has
    [lwtheme-image]: see frame.css.) */
+@property --dia-tab-bg { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
 :root[dia-theme-blend]:not([lwtheme-image], [inDOMFullscreen])
 {
     /* the glow shows the space here, instead of a tint over the whole frame */
@@ -49,9 +51,22 @@
         }
     }
 
+    & #navigator-toolbox
+    {
+        --dia-tab-bg: var(--toolbar-background-color);
+        transition: --dia-tab-bg var(--dia-colour-fade) ease,
+                    background-color var(--dia-colour-fade) ease,
+                    color var(--dia-colour-fade) ease !important;
+    }
+
     & #nav-bar
     {
         isolation: isolate;
+
+        &:has(#urlbar:is([popover-open], [breakout-extend], [open], [commandbar]))
+        {
+            z-index: 10 !important;
+        }
 
         &::before,
         &::after
@@ -66,8 +81,8 @@
        meets the toolbar, so the two stay one surface */
     & .tabbrowser-tab[visuallyselected] .tab-background
     {
-        background: linear-gradient(color-mix(in srgb, var(--toolbar-background-color) 78%, transparent),
-                                    var(--toolbar-background-color) 85%) !important;
+        background: linear-gradient(color-mix(in srgb, var(--dia-tab-bg) 78%, transparent),
+                                    var(--dia-tab-bg) 85%) !important;
     }
 
     /* The glow (a grey space has none) */

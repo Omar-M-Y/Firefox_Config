@@ -30,6 +30,7 @@
   function items() {
     const found = [];
     const look = parent => {
+      if (!parent) return;
       for (const element of parent.children) {
         const display = window.getComputedStyle(element).display;
         if (display == "contents") look(element);
@@ -63,7 +64,7 @@
 
     const now = items();
     for (const element of now) {
-      for (const animation of element.getAnimations()) if (animation.id == ID) animation.cancel();
+      for (const animation of element.getAnimations({ subtree: true })) if (animation.id == ID) animation.cancel();
     }
     const places = now.map(element => element.getBoundingClientRect().left);
     now.forEach((element, i) => {

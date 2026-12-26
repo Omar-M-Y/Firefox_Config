@@ -9,10 +9,17 @@
 
 (function () {
   if (!window.gBrowser) return;
+  const { isMini } = ChromeUtils.importESModule(
+    "chrome://userscripts/content/lib/helpers.sys.mjs"
+  ).helpersFor(window);
+
+  // Patches nsContextMenu.prototype once in a shared module (lib/split_links.sys.mjs)
+  ChromeUtils.importESModule("chrome://userscripts/content/lib/split_links.sys.mjs");
 
   window.diaSplit = {
     canJoin: tab =>
       Services.prefs.getBoolPref("browser.tabs.splitView.enabled", true) &&
+      !isMini &&
       window.toolbar.visible && // (not a mini window)
       !!tab && !tab.pinned && !tab.hidden,
 
@@ -25,45 +32,4 @@
       gBrowser.selectedTab = linkTab;
     },
   };
-
-  // ---------- The right-click menu ----------
-  // (one menu for every window, so it's changed once)
-  const { nsContextMenu } = ChromeUtils.importESModule("chrome://browser/content/nsContextMenu.sys.mjs");
-  const proto = nsContextMenu.prototype;
-  if (proto.__diaSplitLinks) return;
-
-  // The tab the link is in; in a Glance card, the one behind it
-  const tabOf = menu =>
-    menu.window.gBrowser?.getTabForBrowser(menu.browser) ?? menu.window.gBrowser?.selectedTab;
-
-  const { initOpenItems, openLinkInSplitView } = proto;
-  proto.initOpenItems = function (...args) {
-    initOpenItems.apply(this, args);
-    try {
-      const isLink = this.onSaveableLink || this.onPlainTextLink;
-      this.showItem("context-openlinkinsplitview", isLink && !!this.window.diaSplit?.canJoin(tabOf(this)));
-    } catch (e) {
-      console.error("[Split links] couldn't check the menu:", e);
-    }
-  };
-
-  proto.openLinkInSplitView = function (...args) {
-    const win = this.window;
-    const tab = tabOf(this);
-    // Not in a split, and in an ordinary tab: Firefox does it
-    if (!win.diaSplit || (!tab?.splitview && tab?.linkedBrowser == this.browser)) {
-      return openLinkInSplitView.apply(this, args);
-    }
-    const parameters = this._openLinkInParameters({
-      userContextId: tab.userContextId,
-      ...this._getGlobalHistoryOptions(),
-      inBackground: true,
-      resolveOnNewTabCreated: browser => {
-        const linkTab = win.gBrowser.getTabForBrowser(browser);
-        if (linkTab) win.diaSplit.join(tab, linkTab);
-      },
-    });
-    return win.openLinkIn(this.linkURL, "tab", parameters);
-  };
-  proto.__diaSplitLinks = true;
 })();

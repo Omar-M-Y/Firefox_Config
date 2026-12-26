@@ -20,6 +20,11 @@
         --dia-glance-width: calc(100% - 100px);
     }
 
+    :root:is([inDOMFullscreen], [inFullscreen]) &
+    {
+        border-radius: 0;
+    }
+
     &[closing]
     {
         animation: dia-glance-dim-out var(--dur-micro) var(--ease-micro) both;
@@ -37,7 +42,7 @@
 {
     display: flex;
     flex-direction: column;
-    width: var(--dia-glance-width);
+    width: min(var(--dia-glance-width), calc(100% - 100px));
     height: var(--dia-glance-height);
     border-radius: var(--dia-radius);
     overflow: clip;
@@ -59,7 +64,7 @@
 {
     position: absolute;
     top: calc((100% - var(--dia-glance-height)) / 2);
-    left: calc(50% + var(--dia-glance-width) / 2 + 10px);
+    left: calc(50% + min(var(--dia-glance-width), calc(100% - 100px)) / 2 + 10px);
     display: flex;
     flex-direction: column;
     gap: 8px;

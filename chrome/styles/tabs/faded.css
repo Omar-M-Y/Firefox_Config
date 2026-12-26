@@ -22,7 +22,7 @@
    While "Tidy tabs with AI" (JS/tabs_tidy.uc.js) is working, the tabs gently pulse */
 :root[dia-tidying] #tabbrowser-tabs .tabbrowser-tab:not([pinned])
 {
-    animation: dia-tidying 1.2s ease-in-out infinite alternate;
+    animation: dia-tidying calc(1.2s * var(--dia-motion)) ease-in-out infinite alternate;
 }
 
 @keyframes dia-tidying

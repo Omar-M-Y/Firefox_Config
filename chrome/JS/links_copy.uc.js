@@ -10,24 +10,26 @@
 
 (function () {
   if (!window.gBrowser) return;
-  const { showMessage, onShortcut, shortcutLabel, addCommands, copyText, pageAddress } = ChromeUtils.importESModule(
-    "chrome://userscripts/content/lib/helpers.sys.mjs"
-  ).helpersFor(window);
+  const { showMessage, onShortcut, shortcutLabel, addCommands, copyText, pageAddress, onClose } =
+    ChromeUtils.importESModule("chrome://userscripts/content/lib/helpers.sys.mjs").helpersFor(window);
 
   const SHORTCUT = "Ctrl+Shift+C"; // the text in the menus follows it
 
   function copyLink() {
+    if (document.documentElement.hasAttribute("commandbar-open")) return false;
     const link = pageAddress(window.diaGlance?.browser ?? gBrowser.selectedBrowser);
     if (!link || /^about:(blank|newtab|home|opentabs|privatebrowsing)$/.test(link)) {
       showMessage("No link to copy here");
       return;
     }
-    // Without tracking junk (links_clean.uc.js / lib/clean_links.sys.mjs)
+    // Without tracking junk, when links_clean.uc.js is active
     let cleaned = link;
-    try {
-      const { cleanLink } = ChromeUtils.importESModule("chrome://userscripts/content/lib/clean_links.sys.mjs");
-      cleaned = cleanLink(link);
-    } catch (e) {}
+    if (window.__diaCleanLinks) {
+      try {
+        const { cleanLink } = ChromeUtils.importESModule("chrome://userscripts/content/lib/clean_links.sys.mjs");
+        cleaned = cleanLink(link);
+      } catch (e) {}
+    }
     copyText(cleaned);
     showMessage(cleaned != link ? "Clean link copied" : "Link copied");
   }
@@ -47,6 +49,7 @@
   // their own that runs first. Remove it, including when the developer tools add their
   // shortcuts later on. F12 and the menu still open the developer tools.
   function removeDevToolsShortcut() {
+    let removed = false;
     for (const key of document.querySelectorAll("key")) {
       const letter = (key.getAttribute("key") || "").toLowerCase();
       const modifiers = (key.getAttribute("modifiers") || "").toLowerCase();
@@ -58,15 +61,33 @@
         (key.id.startsWith("key_inspector") || key.closest("#devtoolsKeyset"))
       ) {
         key.remove();
+        removed = true;
       }
     }
+    return removed;
   }
-  removeDevToolsShortcut();
-  // Re-check only when shortcut elements are added (not on every change to the window).
-  new MutationObserver(mutations => {
-    const added = mutations.flatMap(m => [...m.addedNodes]);
-    if (added.some(node => node.localName == "key" || node.localName == "keyset")) removeDevToolsShortcut();
-  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  if (SHORTCUT.toUpperCase() == "CTRL+SHIFT+C" && !removeDevToolsShortcut()) {
+    const keysetParent = document.getElementById("mainKeyset")?.parentNode;
+    const devtoolsKeyset = document.getElementById("devtoolsKeyset");
+    if (keysetParent || devtoolsKeyset) {
+      const observer = new MutationObserver(mutations => {
+        for (const m of mutations) {
+          for (const node of m.addedNodes) {
+            if (node.localName != "keyset" && node.localName != "key") continue;
+            if (removeDevToolsShortcut()) {
+              observer.disconnect();
+              return;
+            }
+            if (node.id == "devtoolsKeyset") observer.observe(node, { childList: true });
+          }
+        }
+      });
+      if (keysetParent) observer.observe(keysetParent, { childList: true });
+      if (devtoolsKeyset) observer.observe(devtoolsKeyset, { childList: true });
+      onClose(() => observer.disconnect());
+    }
+  }
 
   onShortcut(SHORTCUT, copyLink);
 })();

@@ -47,6 +47,14 @@
         transition: background-color var(--dia-colour-fade) ease,
                     translate var(--dia-sidebar-slide) var(--dia-sidebar-curve, var(--dia-sidebar-bounce)),
                     visibility 0s !important;
+
+        /* Opaque colour themes (like Adaptive Tab Bar Colour): use background-color directly
+           so it fades smoothly over --dia-colour-fade when changing tabs */
+        :root[lwtheme]:not([lwtheme-image]) &
+        {
+            background-image: none !important;
+            background-color: var(--toolbar-background-color, var(--dia-frame-color)) !important;
+        }
     }
 
     /* Slides in from its side of the window, and back out. Firefox can't animate something it

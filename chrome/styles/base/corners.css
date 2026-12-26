@@ -12,7 +12,8 @@
                url-prefix("about:profiles"), url-prefix("about:firefoxview"),
                url-prefix("about:neterror"), url-prefix("about:certerror"),
                url-prefix("about:httpsonlyerror"), url-prefix("about:opentabs"),
-               url-prefix("about:sessionrestore"), url-prefix("about:welcomeback")
+               url-prefix("about:sessionrestore"), url-prefix("about:welcomeback"),
+               url-prefix("about:reader")
 {
     :root
     {
@@ -20,7 +21,6 @@
         --border-radius-medium: var(--dia-radius) !important;
         --border-radius-large: var(--dia-radius) !important;
         --border-radius-xlarge: var(--dia-radius) !important;
-        --border-radius-circle: var(--dia-radius) !important;
         --button-border-radius: var(--dia-radius) !important;
         --toolbarbutton-border-radius: var(--dia-radius) !important;
         --urlbar-border-radius: var(--dia-radius) !important;
@@ -58,7 +58,7 @@
             border-radius: var(--dia-radius) !important;
         }
 
-        &:not([commandbar]) .urlbarView-background
+        .urlbarView-background
         {
             border-radius: 0 0 var(--dia-radius) var(--dia-radius) !important;
         }

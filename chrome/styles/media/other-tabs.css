@@ -45,12 +45,6 @@
         background-color: var(--dia-fill-hover);
     }
 
-    /* the one showing in the player */
-    &[current]
-    {
-        background-color: var(--dia-fill-selected);
-    }
-
     .dia-media-art
     {
         width: 26px;

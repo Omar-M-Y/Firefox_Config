@@ -34,9 +34,9 @@ Copy the `chrome` folder somewhere before a big change. That's all a backup need
 
 **How long before a tab sleeps, is archived, or the media player, download and screenshot cards or "Tab closed, Undo" go away:** the top half of `user.js`.
 
-**A keyboard shortcut:** near the top of its script, for example `const SHORTCUT = "Ctrl+Alt+A";` in `JS/tabs_archive.uc.js`. Menus show the new one by themselves. Use letters, numbers, `-`, `=`, `Left` or `Right`, with `Ctrl` and `Alt` or `Shift` (on a Mac they become Cmd and Option).
+**A keyboard shortcut:** near the top of its script, for example `const SHORTCUT = "Ctrl+Alt+A";` in `JS/tabs_archive.uc.js`. Menus show the new one by themselves. Use uppercase letters, numbers, `-`, `=`, `\`, `Left` or `Right`, with `Ctrl` and `Alt` or `Shift` (on a Mac they become Cmd and Option).
 
-**An icon:** replace its file in `styles/icons/` with another `.svg` of the same name. Icons from [lucide.dev](https://lucide.dev) match. In the new file, change `stroke="currentColor"` to `stroke="context-fill" stroke-opacity="context-fill-opacity"` like the others have, or it won't follow the toolbar's colour.
+**An icon:** replace its file in `styles/icons/` with another `.svg` of the same name. Icons from [lucide.dev](https://lucide.dev) match. In the new file, set `stroke="context-fill" stroke-opacity="context-fill-opacity" stroke-width="1.75"` (replacing `stroke="currentColor"`) like the others have, or it won't follow the toolbar's colour and weight.
 
 **Which tracking bits are cut from copied links:** the two lists at the top of `JS/lib/clean_links.sys.mjs`.
 
@@ -52,10 +52,11 @@ Copy the `chrome` folder somewhere before a big change. That's all a backup need
 /* @import "glance.css"; */
 ```
 
-**A feature:** add `.off` to the end of its script's name, for example `page_glance.uc.js.off`. Take it away to turn it back on. If a feature has both a script and a style file, the script is the one to turn off, with two exceptions:
+**A feature:** add `.off` to the end of its script's name, for example `page_glance.uc.js.off`. Take it away to turn it back on. If a feature has both a script and a style file, the script is the one to turn off, with three exceptions:
 
 - Loading screen: turn off its line in `styles/windows/_index.css` instead. Without its script it would stay for 4 seconds.
 - Update check: also turn off `scripts-message.css` there, or it says the scripts aren't running.
+- Download card: also set `browser.download.alwaysOpenPanel` back to `true` in `user.js` (and `about:config`), so Firefox's own downloads panel opens again.
 
 ## Where everything is
 
@@ -109,7 +110,7 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `small_animations` | The bookmark star's pop, split view settling in, new tabs when the tab bar is full | |
 | `split_chooser` | Pictures of your tabs, two in a row, when you start a split | `firefox-pages/split-chooser.css` |
 | `split_links` | A link beside the page you're on: right-click it, or from Glance | |
-| `split_shortcuts` | Ctrl+Alt+= splits, Ctrl+Alt+- unsplits, Ctrl+Shift+\ swaps the sides | |
+| `split_shortcuts` | Ctrl+Alt+= splits, Ctrl+Alt+- unsplits, Ctrl+Shift+\ swaps the sides, Ctrl+Alt+Left/Right switches sides | |
 | `split_toolbars` | A toolbar on each side of a split; the main one's buttons go beside the window buttons | `page/split-view.css` |
 | `tabs_archive` | Archives old tabs; Ctrl+Alt+A | `panels/archive.css` |
 | `tabs_counter` | Keeps the tab counter in its place | `tabs/counter.css` |
@@ -118,13 +119,13 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `tabs_sleep` | Puts unused tabs to sleep, but not ones with text you typed | `tabs/faded.css` |
 | `tabs_spaces` | Spaces: their tabs, pinned tabs and sites | `tabs/spaces.css` |
 | `tabs_switcher` | Ctrl+Tab with pictures | `panels/tab-switcher.css` |
-| `tabs_tidy` | Sorts tabs into groups with AI; Ctrl+Alt+G | |
+| `tabs_tidy` | Sorts tabs into groups with AI; Ctrl+Alt+G | `tabs/faded.css` |
 | `tabs_undo` | "Tab closed, Undo" for a few seconds | `page/message.css` |
 | `toolbar_extensions` | Keeps extensions in the puzzle button | `panels/extensions.css` |
 | `toolbar_scroll_tabs` | Scroll on the address bar to switch tabs | |
 | `toolbar_site_name` | Only the site's name in the address bar | `toolbar/address-bar-name.css` |
 | `toolbar_theme_blend` | The picture of your theme behind the tabs, tinted by the page; in Little Firefox too | `toolbar/theme-blend.css` |
-| `update_check` | Checks everything after a Firefox update | |
+| `update_check` | Checks everything after a Firefox update | `windows/scripts-message.css` |
 | `window_loading_screen` | Lifts the loading screen | `windows/loading-screen.css` |
 | `window_mini` | Little Firefox | `windows/mini-window.css` |
 

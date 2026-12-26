@@ -70,7 +70,7 @@
 /* Narrow windows: just the dots */
 @media (max-width: 720px)
 {
-    :is(#nav-bar #dia-spaces, :root[dia-spaces-place="left"] #dia-spaces) :is(.dia-spaces-title, .dia-space-add)
+    #dia-spaces :is(.dia-spaces-title, .dia-space-add)
     {
         display: none;
     }

@@ -31,6 +31,7 @@
         translate: 0 -10px;
         transition: opacity var(--dur-micro) var(--ease-micro),
                     translate var(--dur-ui) var(--spring-settle),
+                    visibility var(--dur-micro),
                     display var(--dur-micro) allow-discrete;
     }
 
@@ -75,10 +76,11 @@
     pointer-events: auto;
 
     /* the command bar opens right under them: out of the way until it closes */
-    :root[commandbar-open] &
+    :root[commandbar-open] #dia-messages > &
     {
         opacity: 0;
         visibility: hidden;
+        pointer-events: none;
     }
 
     > button

@@ -44,7 +44,9 @@
     const { ProvidersManager } = ChromeUtils.importESModule(
       "moz-src:///browser/components/urlbar/UrlbarProvidersManager.sys.mjs"
     );
-    yes(ProvidersManager.getInstanceForSap("urlbar").getProvider(name), `${name} isn't registered`);
+    const p = ProvidersManager.getInstanceForSap("urlbar").getProvider(name);
+    yes(p, `${name} isn't registered`);
+    return p;
   };
 
   // Files that an @import line asks for, but that aren't there
@@ -81,14 +83,16 @@
     ["Theme blend", "toolbar_theme_blend.uc.js", () => {
       const { LightweightThemeManager } = ChromeUtils.importESModule("resource://gre/modules/LightweightThemeManager.sys.mjs");
       yes(LightweightThemeManager.themeData, "Firefox keeps the theme you turned on somewhere else");
-      yes(root.hasAttribute("theme-effective-id"), "the window doesn't say which theme it shows");
     }],
     ["Simple address", "toolbar_site_name.uc.js", () => yes(document.querySelector("#urlbar .urlbar-input-box > .dia-site"), "the site's name isn't in the address bar")],
     ["Tab counter", "tabs_counter.uc.js", () => {
       exists("alltabs-button", "tabbrowser-tabs");
       yes(/counter/.test(style($("alltabs-button"), "content", "::after")), "the number isn't drawn on #alltabs-button");
     }],
-    ["Loading screen", "window_loading_screen.uc.js", () => yes(root.hasAttribute("dia-ready"), "it never lifted by itself")],
+    ["Loading screen", "window_loading_screen.uc.js", () => {
+      yes(root.hasAttribute("dia-ready"), "it never lifted by itself");
+      yes(root.hasAttribute("theme-effective-id"), "the window doesn't say which theme it shows");
+    }],
     ["Command bar", "commandbar.uc.js", () => {
       yes(window.BrowserCommands?.__commandBarWrapped, "BrowserCommands.openTab isn't taken over");
       yes(window.openLocation?.__commandBar, "Ctrl+L isn't taken over");
@@ -108,14 +112,14 @@
     }],
     ["Command bar: site search", "commandbar_sites.uc.js", () => provider("DiaCommandBarSites")],
     ["Command bar: tiles", "commandbar_tiles.uc.js", () => {
-      provider("UrlbarProviderTopSites");
+      yes(provider("UrlbarProviderTopSites").__diaTiles, "UrlbarProviderTopSites wasn't replaced");
       yes(window.__diaCommandBarTiles, "the script stopped early");
       yes(document.querySelector("#urlbar .urlbarView-results"), "the address bar's list has changed");
     }],
     ["Address bar scrolling", "toolbar_scroll_tabs.uc.js", () => fn(gBrowser.tabContainer, "advanceSelectedTab")],
     ["Spaces", "tabs_spaces.uc.js", () => {
       exists("dia-spaces", "dia-move-to-space", "dia-site-space");
-      yes($("dia-spaces").childElementCount, "there are no dots");
+      yes($("dia-spaces").querySelector(".dia-spaces-dots")?.childElementCount, "there are no dots");
       fn(gBrowser, "addTab", "hideTab", "showTab", "pinTab", "unpinTab");
       fn(window.SessionStore, "getCustomTabValue", "setCustomTabValue", "deleteCustomTabValue");
     }],
@@ -231,7 +235,7 @@
         problems.push({ name, reason: e.message });
       }
     }
-    // Scripts without a check of their own (copy_link, or ones added later)
+    // Scripts without a check of their own (links_copy.uc.js, or ones added later)
     for (const [file, script] of installed) {
       if (covered.has(file) || !file.endsWith(".uc.js") || !script.isEnabled || script.isRunning) continue;
       problems.push({ name: script.name || file, reason: `${file} stopped with an error while loading` });

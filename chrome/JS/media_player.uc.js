@@ -28,7 +28,7 @@
   if (!window.gBrowser) return;
   const urlbarContainer = document.getElementById("urlbar-container");
   if (!urlbarContainer) return;
-  const { html, xul, siteOf, pictureOfPage } = ChromeUtils.importESModule(
+  const { html, xul, siteOf, pictureOfPage, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -116,7 +116,9 @@
   let tabs = []; // tabs with media, most recent first
   let current = null;
   const hooked = new WeakSet();
+  const controllerToTab = new WeakMap(); // controller -> tab (for deactivated after navigation)
   const positions = new WeakMap(); // controller -> { duration, position, rate, at, playing }
+  const ac = new AbortController();
 
   const controllerOf = tab => {
     try {
@@ -168,7 +170,7 @@
   // Firefox leaves the sound icon on the tab for a few seconds after the sound stops, for
   // short silences. Paused isn't one: take it off straight away
   function clearSoundIcon(c) {
-    if (isPlaying(c) || c.isAudible) return;
+    if (window.closed || isPlaying(c) || c.isAudible) return;
     const tab = [...gBrowser.tabs].find(t => controllerOf(t) === c);
     if (!tab?.hasAttribute("soundplaying")) return;
     const names = ["soundplaying", "soundplaying-scheduledremoval"];
@@ -199,11 +201,16 @@
   }
 
   function add(tab) {
-    const changed = current && current !== tab;
     tabs = [tab, ...tabs.filter(t => t !== tab)];
-    current = tab;
-    render();
-    if (changed) swap("up");
+    const busy = seeking != null || settingVolume || list.hasAttribute("open");
+    if (!current || !tabs.includes(current) || !busy) {
+      const changed = current && current !== tab;
+      current = tab;
+      render();
+      if (changed) swap("up");
+    } else {
+      render();
+    }
   }
 
   function remove(tab) {
@@ -243,7 +250,7 @@
       }
     }
   }
-  setInterval(checkPaused, 5000);
+  const pauseTimer = setInterval(checkPaused, 5000);
 
   // ---------- Where it's up to ----------
   function positionNow(c) {
@@ -270,32 +277,50 @@
     return p == null ? null : { now: p * s.duration, total: s.duration };
   }
 
-  setInterval(() => {
+  const seekTimer = setInterval(() => {
     if (item.hidden || !item.hasAttribute("playing")) return;
     if (list.hasAttribute("open")) updateSeek();
   }, 500);
 
   // ---------- Listening to a tab's media ----------
-  function hook(c) {
-    if (!c || hooked.has(c)) return;
+  function hook(c, tab) {
+    if (!c) return;
+    if (tab) controllerToTab.set(c, tab);
+    if (hooked.has(c)) return;
     hooked.add(c);
+
+    const opt = { signal: ac.signal };
+    const ownTab = () => [...gBrowser.tabs].find(t => controllerOf(t) === c) ?? null;
 
     // (any tab's change can show in the list, so always redraw)
     c.addEventListener("playbackstatechange", () => {
+      if (window.closed) return;
+      const found = ownTab();
+      if (!found) return;
+      controllerToTab.set(c, found);
       rebase(c);
       // Played again after being taken off the toolbar: straight back
-      if (isPlaying(c) && !tabs.some(t => controllerOf(t) === c)) {
-        const tab = [...gBrowser.tabs].find(t => controllerOf(t) === c);
-        if (tab) add(tab);
+      if (isPlaying(c) && !tabs.includes(found)) {
+        add(found);
       }
       checkPaused();
       clearSoundIcon(c);
       render();
-    });
-    c.addEventListener("audiblechange", () => clearSoundIcon(c));
-    c.addEventListener("metadatachange", () => render());
-    c.addEventListener("supportedkeyschange", () => render());
+    }, opt);
+    c.addEventListener("audiblechange", () => {
+      if (window.closed || !ownTab()) return;
+      clearSoundIcon(c);
+    }, opt);
+    c.addEventListener("metadatachange", () => {
+      if (window.closed || !ownTab()) return;
+      render();
+    }, opt);
+    c.addEventListener("supportedkeyschange", () => {
+      if (window.closed || !ownTab()) return;
+      render();
+    }, opt);
     c.addEventListener("positionstatechange", event => {
+      if (window.closed || !ownTab()) return;
       positions.set(c, {
         duration: event.duration,
         position: event.position,
@@ -304,24 +329,28 @@
         playing: isPlaying(c),
       });
       if (c === controllerOf(current) && list.hasAttribute("open")) updateSeek();
-    });
+    }, opt);
     // The page no longer has media (closed, navigated away)
     c.addEventListener("deactivated", () => {
-      const tab = tabs.find(t => controllerOf(t) === c);
-      if (tab) remove(tab);
-    });
+      if (window.closed) return;
+      const found = tabs.find(t => controllerOf(t) === c) || controllerToTab.get(c);
+      if (found && tabs.includes(found)) remove(found);
+    }, opt);
   }
 
   // ---------- Drawing ----------
   function render() {
-    // Forget tabs that were closed or moved to another window
+    if (window.closed) return;
+    // Forget tabs that were closed, moved to another window, or no longer have media
     // (gBrowser.tabs rather than comparing windows: the script loader wraps `window`,
     // so it never equals a tab's own window)
     const open = gBrowser.tabs;
     // ("pending": the tab was put to sleep)
-    tabs = tabs.filter(
-      t => t.isConnected && !t.closing && !t.hasAttribute("pending") && open.includes(t)
-    );
+    tabs = tabs.filter(t => {
+      if (!t.isConnected || t.closing || t.hasAttribute("pending") || !open.includes(t)) return false;
+      const ctrl = controllerOf(t);
+      return !!ctrl && (ctrl.isActive || isPlaying(ctrl) || ctrl.isAudible);
+    });
     if (current && !tabs.includes(current)) current = tabs[0] ?? null;
 
     const c = controllerOf(current);
@@ -332,7 +361,7 @@
     }
     // (each time: a tab that goes to another site gets new ones)
     for (const t of tabs) {
-      hook(controllerOf(t));
+      hook(controllerOf(t), t);
       listenIn(t);
     }
     item.hidden = false;
@@ -371,6 +400,11 @@
     list.style.setProperty("--hue2", found.hue2.toFixed(1));
     list.style.setProperty("--colour", found.chroma.toFixed(2));
   });
+  cardArt.addEventListener("error", () => {
+    list.style.setProperty("--hue", "0");
+    list.style.setProperty("--hue2", "0");
+    list.style.setProperty("--colour", "0");
+  });
 
   // ---------- Volume ----------
   // Firefox can mute a tab's media itself, but the volume belongs to the player in the
@@ -378,16 +412,16 @@
   const IN_PAGE = `(() => {
     const players = () => {
       const found = [];
+      const walk = root => {
+        found.push(...root.querySelectorAll("video, audio"));
+        for (const el of root.querySelectorAll("*")) {
+          const shadow = el.openOrClosedShadowRoot;
+          if (shadow) walk(shadow);
+        }
+      };
       const look = win => {
         try {
-          const list = [...win.document.querySelectorAll("video, audio")];
-          if (!list.length) {
-            for (const el of win.document.querySelectorAll("*")) {
-              const root = el.openOrClosedShadowRoot;
-              if (root) list.push(...root.querySelectorAll("video, audio"));
-            }
-          }
-          found.push(...list);
+          if (win.document) walk(win.document);
           for (let i = 0; i < win.frames.length; i++) look(win.frames[i]);
         } catch (e) {} // a frame from another site
       };
@@ -430,7 +464,7 @@
       }
       if (changed) render();
     });
-    mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(IN_PAGE), false);
+    mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(IN_PAGE), true);
     return mm;
   }
 
@@ -492,7 +526,7 @@
     if (!step) return;
     event.preventDefault();
     event.stopPropagation();
-    setVolume(volume + step);
+    setVolume((isMuted(current) ? 0 : volume) + step);
   });
 
   const clock = s => {
@@ -853,6 +887,15 @@
   gBrowser.tabContainer.addEventListener("TabClose", event => remove(event.target));
   // Put to sleep (tabs_sleep.uc.js or Firefox itself)
   gBrowser.tabContainer.addEventListener("TabBrowserDiscarded", event => remove(event.target));
+
+  onClose(() => {
+    ac.abort();
+    clearInterval(pauseTimer);
+    clearInterval(seekTimer);
+    clearTimeout(openTimer);
+    clearTimeout(closeTimer);
+    clearTimeout(checkVolume);
+  });
 
   // Tabs already playing when the window opened
   for (const tab of gBrowser.tabs) {

@@ -50,10 +50,18 @@
   // The sides grow the last bit into place. Only a picture of them is scaled, their size
   // doesn't change: that would make the pages rearrange themselves. The page you were
   // already on doesn't fade, or it would blink.
-  gBrowser.tabContainer.addEventListener("SplitViewCreated", () => {
+  gBrowser.tabContainer.addEventListener("SplitViewCreated", event => {
+    const splitView = event.target;
     const already = gBrowser.selectedTab.linkedPanel;
     requestAnimationFrame(() => {
       if (!speed()) return;
+      if (
+        splitView &&
+        (!splitView.isConnected ||
+          (!splitView.contains?.(gBrowser.selectedTab) && !splitView.tabs?.includes?.(gBrowser.selectedTab)))
+      ) {
+        return;
+      }
       for (const side of gBrowser.tabpanels.querySelectorAll(".split-view-panel.split-view-panel-active")) {
         side.animate({ scale: [0.985, 1] }, { duration: 280 * speed(), easing: curve("--spring-snappy") });
         if (side.id != already) {

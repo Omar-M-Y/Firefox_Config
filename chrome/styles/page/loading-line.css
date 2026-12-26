@@ -23,6 +23,11 @@
         top: var(--dia-pane-bar-height);
     }
 
+    :root[inDOMFullscreen] .split-view-panel > &
+    {
+        top: 0;
+    }
+
     &[loading]
     {
         opacity: 1;

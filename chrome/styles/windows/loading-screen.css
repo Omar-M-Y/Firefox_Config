@@ -23,13 +23,13 @@
             center / var(--dia-startup-logo) var(--dia-startup-logo) no-repeat,
         var(--dia-startup-color);
     /* lifts by itself after --dia-startup-max if the script never says it's ready */
-    animation: dia-startup-reveal var(--dia-startup-fade) ease-out var(--dia-startup-max) both;
+    animation: dia-startup-reveal calc(var(--dia-startup-fade) * var(--dia-motion)) ease-out var(--dia-startup-max) both;
 }
 
 /* Window ready (set by JS/window_loading_screen.uc.js) */
 #main-window[dia-ready]::after
 {
-    animation: dia-startup-ready var(--dia-startup-fade) ease-out var(--dia-startup-hold) both;
+    animation: dia-startup-ready calc(var(--dia-startup-fade) * var(--dia-motion)) ease-out var(--dia-startup-hold) both;
 }
 
 @keyframes dia-startup-reveal
@@ -56,6 +56,15 @@
 /* Windows' "Animation effects" turned off: no spin, no growing, just a quick fade */
 @media (prefers-reduced-motion: reduce)
 {
+    #main-window::after
+    {
+        background:
+            /* Firefox logo, middle */
+            url("chrome://branding/content/about-logo.svg")
+                center / var(--dia-startup-logo) var(--dia-startup-logo) no-repeat,
+            var(--dia-startup-color);
+    }
+
     #main-window[dia-ready]::after
     {
         animation-name: dia-startup-reveal;

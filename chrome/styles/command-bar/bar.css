@@ -24,7 +24,6 @@
     translate: none !important;
     margin: 0 !important;
     width: var(--commandbar-width) !important;
-    --urlbar-width: var(--commandbar-width) !important;
     z-index: 1000 !important;
     animation: none !important; /* its parts move, see below */
 
@@ -80,7 +79,7 @@
 /* With tiles, they and the list below them start a moment after the glass, so nothing shows
    below its edge */
 #urlbar > .urlbarView > #dia-cb-tiles { transition-delay: calc(20ms * var(--dia-motion)); }
-#urlbar > .urlbarView:has(> #dia-cb-tiles:not([hidden])) > .urlbarView-results { transition-delay: calc(40ms * var(--dia-motion)); }
+#urlbar[commandbar][dia-empty][dia-tiles]:not([searchmode]) > .urlbarView > .urlbarView-results { transition-delay: calc(40ms * var(--dia-motion)); }
 
 @keyframes dia-bar-in
 {

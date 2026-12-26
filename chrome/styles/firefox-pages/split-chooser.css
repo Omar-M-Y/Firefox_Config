@@ -6,14 +6,14 @@
 {
 :root
 {
-    background: var(--dia-page-canvas) !important; /* not purple */
+    background: var(--dia-page-canvas, Canvas) !important; /* not purple */
 }
 
 /* ---------- Title and search box ---------- */
 .sticky-header
 {
     padding-block: 28px 12px;
-    background: linear-gradient(var(--dia-page-canvas) 88%, transparent) !important;
+    background: linear-gradient(var(--dia-page-canvas, Canvas) 88%, transparent) !important;
 
     h3
     {
@@ -57,9 +57,9 @@
     text-align: start;
     transition: background-color var(--dur-micro) var(--ease-micro);
 
-    &:hover { background-color: var(--dia-page-tint) !important; }
-    &:hover:active { background-color: var(--dia-page-tint-strong) !important; }
-    &:focus-visible { outline: 2px solid var(--dia-page-accent) !important; outline-offset: -2px !important; }
+    &:hover { background-color: var(--dia-page-tint, color-mix(in srgb, currentColor 8%, transparent)) !important; }
+    &:hover:active { background-color: var(--dia-page-tint-strong, color-mix(in srgb, currentColor 14%, transparent)) !important; }
+    &:focus-visible { outline: 2px solid var(--dia-page-accent, AccentColor) !important; outline-offset: -2px !important; }
 }
 
 .dia-chooser-picture
@@ -69,9 +69,9 @@
     margin-block-end: 6px;
     border-radius: calc(var(--dia-radius) - 2px);
     overflow: clip;
-    box-shadow: 0 0 0 1px var(--dia-page-line);
+    box-shadow: 0 0 0 1px var(--dia-page-line, color-mix(in srgb, currentColor 15%, transparent));
     /* the site's icon shows while there's no picture */
-    background: var(--dia-tab-icon) center / 28px no-repeat var(--dia-page-tint);
+    background: var(--dia-tab-icon) center / 28px no-repeat var(--dia-page-tint, color-mix(in srgb, currentColor 8%, transparent));
     -moz-context-properties: fill;
     fill: currentColor;
 

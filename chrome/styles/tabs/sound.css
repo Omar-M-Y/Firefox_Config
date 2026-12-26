@@ -57,10 +57,10 @@
           var(--bar) calc(50% - 0.5 * var(--step)) 50% / 2px calc(var(--dia-sound-size) * var(--dia-bar-2)),
           var(--bar) calc(50% + 0.5 * var(--step)) 50% / 2px calc(var(--dia-sound-size) * var(--dia-bar-3)),
           var(--bar) calc(50% + 1.5 * var(--step)) 50% / 2px calc(var(--dia-sound-size) * var(--dia-bar-4)) !important;
-    animation: dia-tab-bar-1 1150ms ease-in-out -200ms infinite,
-               dia-tab-bar-2 870ms ease-in-out -650ms infinite,
-               dia-tab-bar-3 1010ms ease-in-out -420ms infinite,
-               dia-tab-bar-4 790ms ease-in-out -90ms infinite;
+    animation: dia-tab-bar-1 calc(1150ms * var(--dia-motion)) ease-in-out calc(-200ms * var(--dia-motion)) infinite,
+               dia-tab-bar-2 calc(870ms * var(--dia-motion)) ease-in-out calc(-650ms * var(--dia-motion)) infinite,
+               dia-tab-bar-3 calc(1010ms * var(--dia-motion)) ease-in-out calc(-420ms * var(--dia-motion)) infinite,
+               dia-tab-bar-4 calc(790ms * var(--dia-motion)) ease-in-out calc(-90ms * var(--dia-motion)) infinite;
 
     @media (prefers-reduced-motion: reduce)
     {
@@ -87,4 +87,9 @@
 .tabbrowser-tab[pinned]:is([soundplaying], [muted], [activemedia-blocked]):not([crashed]) .tab-icon-stack > :not(.tab-icon-overlay)
 {
     mask: radial-gradient(circle at 14px 14px, transparent 7px, black 7.5px) !important;
+
+    &:dir(rtl)
+    {
+        mask: radial-gradient(circle at 2px 14px, transparent 7px, black 7.5px) !important;
+    }
 }

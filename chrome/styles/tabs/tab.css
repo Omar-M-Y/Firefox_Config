@@ -14,7 +14,7 @@
     overflow: visible !important;
     --tab-border-radius: var(--tab-first-last-inline-margin) !important;
     --tab-min-width-extra-icons: 0px !important;
-    --tab-icon-end-margin: 6px !important;
+    --tab-icon-margin-inline-end: 6px !important;
     padding-inline: 0px !important;
 
     &[visuallyselected]

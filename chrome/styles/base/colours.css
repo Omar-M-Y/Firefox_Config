@@ -44,7 +44,6 @@
     .urlbarView-row
     {
         --link-color: var(--dia-accent) !important;
-        --urlbarview-url-color: var(--dia-accent) !important;
     }
 }
 

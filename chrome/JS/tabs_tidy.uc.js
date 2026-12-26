@@ -12,9 +12,10 @@
 
 (function () {
   if (!window.gBrowser) return;
-  const { xul, showMessage, addToTabMenu, addCommands, onShortcut, shortcutLabel, siteOf } = ChromeUtils.importESModule(
+  const { isMini, xul, showMessage, addToTabMenu, addCommands, onShortcut, shortcutLabel, siteOf } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
+  if (isMini) return;
 
   const SHORTCUT = "Ctrl+Alt+G"; // the text in the menus follows it
   const MIN_TABS = 4; // fewer loose tabs than this: nothing to tidy
@@ -25,9 +26,18 @@
   const GROUPING_LOOSENESS = 0.85;
 
   let busy = false;
-  let lastTidy = null; // { groups, at }
+  let lastTidy = null; // { groups, at, space }
 
   const log = msg => console.log(`[Tidy tabs] ${msg}`);
+  const currentSpace = () => window.diaSpaces?.active ?? null;
+
+  const isStillLoose = t =>
+    t.isConnected &&
+    !t.closing &&
+    !t.group &&
+    !t.pinned &&
+    !t.hidden &&
+    !t.closest("tab-split-view-wrapper");
 
   function looseTabs() {
     return gBrowser.tabs.filter(t =>
@@ -36,7 +46,9 @@
       !t.closing &&
       !t.group &&
       !t.closest("tab-split-view-wrapper") &&
-      !["about:blank", "about:newtab", "about:home"].includes(t.linkedBrowser?.currentURI?.spec)
+      !["about:blank", "about:newtab", "about:home", "about:privatebrowsing", "about:opentabs"].includes(
+        t.linkedBrowser?.currentURI?.spec
+      )
     );
   }
 
@@ -44,8 +56,16 @@
   function fallbackLabel(tabs) {
     const counts = {};
     for (const t of tabs) {
-      const h = siteOf(t.linkedBrowser.currentURI).split(".").slice(-2, -1)[0];
-      if (h) counts[h] = (counts[h] || 0) + 1;
+      let name = "";
+      const uri = t.linkedBrowser?.currentURI;
+      if (uri) {
+        try {
+          name = Services.eTLD.getBaseDomain(uri).split(".")[0];
+        } catch (e) {
+          name = siteOf(uri).split(".").slice(-2, -1)[0] || "";
+        }
+      }
+      if (name) counts[name] = (counts[name] || 0) + 1;
     }
     const [best] = Object.entries(counts).sort((a, b) => b[1] - a[1]);
     return best ? best[0][0].toUpperCase() + best[0].slice(1) : "Tabs";
@@ -66,6 +86,7 @@
       return;
     }
 
+    const space = currentSpace();
     busy = true;
     document.documentElement.setAttribute("dia-tidying", "true");
     let manager;
@@ -79,8 +100,9 @@
       log(`sorting ${tabs.length} tabs (the first time, the AI models download first)`);
 
       const result = await manager.generateClusters(tabs);
+      if (window.closed) return;
       const clusters = (result?.clusterRepresentations || [])
-        .map(c => c.tabs.filter(t => t.isConnected && !t.group))
+        .map(c => c.tabs.filter(isStillLoose))
         .filter(c => c.length >= 2);
       if (!clusters.length) {
         log("no topics with more than one tab, nothing grouped");
@@ -89,24 +111,29 @@
       }
 
       for (const clusterTabs of clusters) {
-        const others = tabs.filter(t => !clusterTabs.includes(t));
+        const current = clusterTabs.filter(isStillLoose);
+        if (current.length < 2) continue;
+        const others = tabs.filter(t => isStillLoose(t) && !current.includes(t));
         let label = "";
         try {
-          label = cleanLabel(await manager.getPredictedLabelForGroup(clusterTabs, others));
+          label = cleanLabel(await manager.getPredictedLabelForGroup(current, others));
         } catch (e) {
           console.warn("[Tidy tabs] couldn't name a group:", e);
         }
-        if (!label) label = fallbackLabel(clusterTabs);
+        if (window.closed) return;
+        const valid = current.filter(isStillLoose);
+        if (valid.length < 2) continue;
+        if (!label) label = fallbackLabel(valid);
         // Keep the group where its first tab was
-        const group = gBrowser.addTabGroup(clusterTabs, { label, insertBefore: clusterTabs[0] });
+        const group = gBrowser.addTabGroup(valid, { label, insertBefore: valid[0] });
         groups.push(group);
-        log(`"${label}": ${clusterTabs.map(t => t.label).join(", ")}`);
+        log(`"${label}": ${valid.map(t => t.label).join(", ")}`);
       }
-      lastTidy = { groups, at: Date.now() };
     } catch (e) {
       console.error("[Tidy tabs] couldn't tidy:", e);
       showMessage("Couldn't tidy the tabs");
     } finally {
+      if (groups.length) lastTidy = { groups, at: Date.now(), space };
       try { manager?.terminateProcess?.(); } catch (e) {}
       document.documentElement.removeAttribute("dia-tidying");
       busy = false;
@@ -114,7 +141,7 @@
   }
 
   function undo() {
-    if (!lastTidy) return;
+    if (!canUndo()) return;
     for (const group of lastTidy.groups) {
       if (group.isConnected) group.ungroupTabs();
     }
@@ -122,7 +149,7 @@
     lastTidy = null;
   }
 
-  const canUndo = () => !!lastTidy && lastTidy.groups.some(g => g.isConnected);
+  const canUndo = () => !!lastTidy && lastTidy.space === currentSpace() && lastTidy.groups.some(g => g.isConnected);
 
   // ---------- Right-click menu on tabs ----------
 

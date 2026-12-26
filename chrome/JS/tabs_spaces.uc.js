@@ -33,7 +33,7 @@
     "chrome://userscripts/content/lib/site_spaces.sys.mjs"
   );
 
-  if (!window.gBrowser || isMini) return;
+  if (!window.gBrowser || isMini || isPrivate) return;
 
   // Ctrl+Alt+1 to 9; the texts in the menus follow it
   const SHORTCUT = number => `Ctrl+Alt+${number}`;
@@ -162,7 +162,10 @@
     });
   }
 
-  function switchTo(id, { force = false } = {}) {
+  let userSwitched = false;
+
+  function switchTo(id, { force = false, user = false } = {}) {
+    if (user) userSwitched = true;
     if (!spaceById(id)) id = HOME;
     if (id == active && !force) return;
     const direction = spaces.findIndex(s => s.id == id) > spaces.findIndex(s => s.id == active) ? "next" : "previous";
@@ -223,8 +226,8 @@
       const wanted = params?.openWindowInfo ? null : spaceOfSite(uri);
       if (wanted != null) {
         params = { ...params, userContextId: wanted, triggeringPrincipal: principalIn(wanted, params?.triggeringPrincipal) };
-      } else if (active != HOME && !params?.userContextId) {
-        params = { ...params, userContextId: active };
+      } else if (active != HOME && !params?.userContextId && !params?.openWindowInfo) {
+        params = { ...params, userContextId: active, triggeringPrincipal: principalIn(active, params?.triggeringPrincipal) };
       }
     }
     return addTab.call(this, uri, params);
@@ -235,7 +238,7 @@
   // all the other spaces in it.
 
   const EMPTY_PAGE = /^about:(blank|newtab|home|privatebrowsing)$/;
-  const isEmpty = tab => EMPTY_PAGE.test(tab.linkedBrowser.currentURI.spec) && !tab.linkedBrowser.canGoBack;
+  const isEmpty = tab => EMPTY_PAGE.test(tab.linkedBrowser?.currentURI?.spec ?? "") && !tab.linkedBrowser?.canGoBack;
 
   // Closing these leaves nothing to see here, and there are tabs in other spaces
   function wouldEmptySpace(closing) {
@@ -243,11 +246,13 @@
     return left.length > 0 && left.every(tab => tab.hidden);
   }
 
+  let inRemoveTabs = 0;
+
   // The options for closing them: Firefox then opens a new tab instead of closing the window
   function closingOptions(tabs, options = {}) {
-    if (options.closeWindowWithLastTab || !wouldEmptySpace(tabs)) return options;
+    if (options.closeWindowWithLastTab !== undefined || !wouldEmptySpace(tabs)) return options;
     // Only an empty tab is left: go to the space you used before
-    if (tabs.length == 1 && isEmpty(tabs[0])) {
+    if (!inRemoveTabs && tabs.length == 1 && isEmpty(tabs[0])) {
       const [last] = gBrowser.tabs
         .filter(tab => tab.hidden && !tab.closing)
         .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
@@ -262,7 +267,13 @@
     return removeTab.call(this, tab, tab?.closing ? options : closingOptions([tab], options));
   };
   gBrowser.removeTabs = function (tabs, options) {
-    return removeTabs.call(this, tabs, closingOptions(tabs, options));
+    const opts = closingOptions(tabs, options);
+    inRemoveTabs++;
+    try {
+      return removeTabs.call(this, tabs, opts);
+    } finally {
+      inRemoveTabs--;
+    }
   };
 
   // Its last tab moves to another window: the same, a new tab first
@@ -280,6 +291,9 @@
 
   // ---------- For the other scripts ----------
   window.diaSpaces = {
+    get active() {
+      return active;
+    },
     leaveATab,
     /** The id of the space a tab is in. */
     idOf: tab => ownSpace(tab.splitview?.tabs?.[0] ?? tab),
@@ -499,7 +513,8 @@
     }
   }
   place();
-  new MutationObserver(place).observe(root, { attributes: true, attributeFilter: ["dia-split"] });
+  const splitObserver = new MutationObserver(place);
+  splitObserver.observe(root, { attributes: true, attributeFilter: ["dia-split"] });
 
   // The dots are only rebuilt when the list of spaces changes; switching just moves
   // the [active] attribute, so the pills can animate between spaces.
@@ -556,14 +571,18 @@
   }
   function fitName() {
     const text = title.querySelector(".dia-spaces-name:not([leaving])");
-    if (text) title.style.width = `${Math.ceil(text.getBoundingClientRect().width)}px`;
+    if (!text) return;
+    const width = Math.ceil(text.getBoundingClientRect().width);
+    title.style.width = width ? `${width}px` : "";
   }
+  const narrow = window.matchMedia("(max-width: 720px)");
+  narrow.addEventListener("change", fitName);
   // (the first measurement can come before the fonts have loaded)
   document.fonts?.ready.then(fitName);
 
   dots.addEventListener("click", event => {
     const dot = event.target.closest(".dia-space");
-    if (dot) switchTo(Number(dot.dataset.id));
+    if (dot) switchTo(Number(dot.dataset.id), { user: true });
   });
 
   // Scroll over the dots to move between spaces
@@ -574,14 +593,14 @@
     lastWheel = performance.now();
     const step = (event.deltaY || event.deltaX) > 0 ? 1 : -1;
     const i = spaces.findIndex(s => s.id == active);
-    switchTo(spaces[(i + step + spaces.length) % spaces.length].id);
+    switchTo(spaces[(i + step + spaces.length) % spaces.length].id, { user: true });
   });
 
   for (let number = 1; number <= 9; number++) {
     onShortcut(SHORTCUT(number), () => {
       const space = spaces[number - 1];
       if (!space) return false;
-      switchTo(space.id);
+      switchTo(space.id, { user: true });
       return true;
     });
   }
@@ -601,7 +620,7 @@
     const identity = CIS.create(name, "circle", color);
     spaces.push({ id: identity.userContextId, name, color });
     saveSpaces(spaces);
-    switchTo(identity.userContextId);
+    switchTo(identity.userContextId, { user: true });
   });
 
   const menu = xul("menupopup", { id: "dia-spaces-menu" });
@@ -615,8 +634,11 @@
   }
 
   function updateSpace(space, changes) {
-    Object.assign(space, changes);
-    if (space.id != HOME) CIS.update(space.id, space.name, "circle", space.color);
+    if (!space) return;
+    const target = spaces.find(s => s.id == space.id);
+    if (!target) return;
+    Object.assign(target, changes);
+    if (target.id != HOME) CIS.update(target.id, target.name, "circle", target.color);
     saveSpaces(spaces); // tells the other windows
   }
 
@@ -653,6 +675,7 @@
   menu.append(xul("menuseparator"));
   const deleteItem = menuItem("Delete space…", () => {
     const space = menuSpace;
+    if (!space || space.id == HOME) return;
     // Its tabs in every window
     const windows = [...Services.wm.getEnumerator("navigator:browser")].filter(win => win.gBrowser);
     const tabs = windows.flatMap(win => win.gBrowser.tabs.filter(t => t.userContextId == space.id));
@@ -663,14 +686,24 @@
       `Delete "${space.name}"?\n\nIts ${tabs.length} tab${tabs.length == 1 ? "" : "s"}${others} will close, and the logins and cookies kept in this space are deleted.`
     );
     if (!ok) return;
-    if (active == space.id) switchTo(HOME);
-    for (const entry of sites.filter(s => s.id == space.id)) setSite(entry.site, null);
     for (const win of windows) {
+      if (win.closed || !win.gBrowser) continue;
       if (win.diaSpaces) win.diaSpaces.close(space.id);
       // (Little Firefox has no spaces)
-      else for (const tab of tabs) if (tab.documentGlobal == win) win.gBrowser.removeTab(tab);
+      else {
+        for (const tab of win.gBrowser.tabs.filter(t => t.userContextId == space.id)) {
+          win.gBrowser.removeTab(tab);
+        }
+      }
     }
-    spaces = spaces.filter(s => s !== space);
+    // A page asked "Leave this site?" and you stayed: keep the space
+    const survived = windows.some(win =>
+      !win.closed && win.gBrowser?.tabs.some(t => t.isConnected && !t.closing && t.userContextId == space.id)
+    );
+    if (survived) return;
+    if (active == space.id) switchTo(HOME);
+    for (const entry of sites.filter(s => s.id == space.id)) setSite(entry.site, null);
+    spaces = spaces.filter(s => s.id !== space.id);
     saveSpaces(spaces);
     CIS.remove(space.id);
   });
@@ -702,7 +735,7 @@
       shortcut: i < 9 ? shortcutLabel(SHORTCUT(i + 1)) : "",
       icon: "chrome://browser/skin/fxa/circle.svg",
       color: space.color,
-      run: () => switchTo(space.id),
+      run: () => switchTo(space.id, { user: true }),
     })).filter(command => command.id != `space-${active}`);
     commands.push({ id: "new-space", title: "New space", words: ["new space", "add space"], hint: "Add a space with its own tabs and logins", icon: "chrome://global/skin/icons/plus.svg", run: () => addButton.click() });
     return commands;
@@ -762,18 +795,25 @@
 
   function moveTabs(tabs, id) {
     let last = null;
-    for (const tab of tabs) {
-      if (isEverywhere(tab) || (spaceOf(tab) == id && !isStray(tab))) continue;
-      const { group } = tab;
-      const moved = copyInSpace(tab, id);
-      if (tab.pinned) gBrowser.pinTab(moved);
-      if (moved.group && moved.group == group) gBrowser.ungroupTab(moved);
-      joinGroup(moved, group, id);
-      closeQuietly(tab, { animate: false });
-      last = moved;
+    movingPins = true;
+    gBrowser.tabContainer.setAttribute("dia-moving-pins", "");
+    try {
+      for (const tab of tabs) {
+        if (isEverywhere(tab) || (spaceOf(tab) == id && !isStray(tab))) continue;
+        const { group } = tab;
+        const moved = copyInSpace(tab, id);
+        if (tab.pinned) gBrowser.pinTab(moved);
+        if (moved.group && moved.group == group) gBrowser.ungroupTab(moved);
+        joinGroup(moved, group, id);
+        closeQuietly(tab, { animate: false });
+        last = moved;
+      }
+    } finally {
+      movingPins = false;
+      gBrowser.tabContainer.removeAttribute("dia-moving-pins");
     }
     if (last) {
-      switchTo(id);
+      switchTo(id, { user: true });
       gBrowser.selectedTab = last;
     }
   }
@@ -838,6 +878,8 @@
   function refresh() {
     spaces = readSpaces();
     watchSites();
+    place();
+    fitName();
     if (!spaceById(active)) switchTo(HOME, { force: true });
     else {
       showOnly(active);
@@ -845,13 +887,16 @@
     }
   }
   const observer = { observe: refresh };
-  Services.prefs.addObserver(PREF, observer); // also hears about dia.spaces.sites
+  Services.prefs.addObserver(PREF, observer); // also hears about dia.spaces.sites & dia.spaces.place
   const topics = ["contextual-identity-updated", "contextual-identity-deleted"];
   for (const topic of topics) Services.obs.addObserver(observer, topic);
   onClose(() => {
     Services.prefs.removeObserver(PREF, observer);
     for (const topic of topics) Services.obs.removeObserver(observer, topic);
     if (watching) Services.obs.removeObserver(watcher, "http-on-modify-request");
+    splitObserver.disconnect();
+    narrow.removeEventListener("change", fitName);
+    clearTimeout(slideTimer);
   });
 
   // Tab counts in the tooltips
@@ -864,13 +909,15 @@
   // the tab that's showing).
   render();
   const start = () => {
-    let saved = null;
-    try {
-      saved = SessionStore.getCustomWindowValue(window, "dia-space");
-    } catch (e) {}
-    const selected = spaceOf(gBrowser.selectedTab);
-    active = selected ?? (saved !== "" && saved != null && spaceById(Number(saved)) ? Number(saved) : HOME);
-    remember();
+    if (!userSwitched) {
+      let saved = null;
+      try {
+        saved = SessionStore.getCustomWindowValue(window, "dia-space");
+      } catch (e) {}
+      const selected = spaceOf(gBrowser.selectedTab);
+      active = selected ?? (saved !== "" && saved != null && spaceById(Number(saved)) ? Number(saved) : HOME);
+      remember();
+    }
     showOnly(active);
     render();
   };

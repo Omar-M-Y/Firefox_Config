@@ -12,7 +12,7 @@
     --pip-toggle-distanceFromVideoEdge: var(--dia-pip-edge) !important;
     top: var(--dia-pip-edge) !important; /* (Firefox has it lower, at a height that differs per site) */
     translate: none !important;
-    transition: opacity 120ms !important;
+    transition: opacity calc(120ms * var(--dia-motion, 1)) !important;
 
     /* the square */
     & > .pip-small
@@ -24,7 +24,7 @@
         background-color: rgb(18 18 20 / 0.6) !important;
         box-shadow: none !important;
         opacity: 0 !important;
-        transition: opacity 120ms !important;
+        transition: opacity calc(120ms * var(--dia-motion, 1)) !important;
     }
 
     &:is(.hovering, :focus-visible) > .pip-small
@@ -44,4 +44,13 @@
 .controlsOverlay.hovering:not([hidetoggle="true"]) > #pictureInPictureToggle.pip-wrapper:not(.hovering, :focus-visible)
 {
     opacity: var(--dia-pip-fade) !important;
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    #pictureInPictureToggle.pip-wrapper,
+    #pictureInPictureToggle.pip-wrapper > .pip-small
+    {
+        transition: none !important;
+    }
 }

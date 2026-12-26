@@ -93,6 +93,7 @@
     }
 }
 
+/* (::part() rules do nothing in userChrome.css, so the box is named directly) */
 scrollbox[part="scrollbox"][orient="horizontal"][smoothscroll="true"]
 {
     /* room for the selected tab's curves at either end */

@@ -139,12 +139,12 @@
 
     :is(#dia-media, .dia-media-row)[playing] & span
     {
-        animation: dia-media-bar 1100ms ease-in-out infinite;
+        animation: dia-media-bar calc(1100ms * var(--dia-motion)) ease-in-out infinite;
 
-        &:nth-child(1) { animation-duration: 1150ms; animation-delay: -200ms; }
-        &:nth-child(2) { animation-duration: 870ms; animation-delay: -650ms; }
-        &:nth-child(3) { animation-duration: 1010ms; animation-delay: -420ms; }
-        &:nth-child(4) { animation-duration: 790ms; animation-delay: -90ms; }
+        &:nth-child(1) { animation-duration: calc(1150ms * var(--dia-motion)); animation-delay: calc(-200ms * var(--dia-motion)); }
+        &:nth-child(2) { animation-duration: calc(870ms * var(--dia-motion)); animation-delay: calc(-650ms * var(--dia-motion)); }
+        &:nth-child(3) { animation-duration: calc(1010ms * var(--dia-motion)); animation-delay: calc(-420ms * var(--dia-motion)); }
+        &:nth-child(4) { animation-duration: calc(790ms * var(--dia-motion)); animation-delay: calc(-90ms * var(--dia-motion)); }
     }
 }
 

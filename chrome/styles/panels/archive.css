@@ -43,6 +43,7 @@
 
     &:hover { background-color: var(--dia-fill-hover); }
     &:hover:active { background-color: var(--dia-fill-press); }
+    &:focus-visible { outline: 2px solid var(--dia-accent); outline-offset: -2px; }
 }
 
 .dia-archive-clear
@@ -88,7 +89,7 @@
     font-size: var(--dia-text-small);
     font-weight: 600;
     letter-spacing: 0.02em;
-    opacity: 0.6;
+    color: color-mix(in srgb, currentColor 60%, transparent);
     background: var(--panel-background);
     backdrop-filter: blur(var(--dia-glass-blur)); /* rows scroll underneath, and this is see-through */
 }
@@ -106,7 +107,7 @@
     &:hover { background-color: var(--dia-fill-hover); }
     &:hover:active { background-color: var(--dia-fill-press); }
 
-    &:not(:hover) .dia-archive-remove { opacity: 0; }
+    &:not(:hover, :focus-within) .dia-archive-remove:not(:focus-visible) { opacity: 0; }
 }
 
 .dia-archive-picture
@@ -157,15 +158,22 @@
     display: flex;
     align-items: center;
     gap: 5px;
+    min-width: 0;
     font-size: var(--dia-text-small);
     opacity: 0.6;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+
+    > span
+    {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 }
 
 .dia-archive-icon
 {
+    flex: none;
     width: 12px;
     height: 12px;
 }

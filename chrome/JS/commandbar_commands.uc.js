@@ -89,9 +89,11 @@
     if (!command) return;
     gBrowser.selectedBrowser.focus();
     const root = document.documentElement;
+    const urlbar = document.getElementById("urlbar");
     const started = performance.now();
     const go = () => {
-      if (root.hasAttribute("commandbar-open") && performance.now() - started < 1000) {
+      const closing = root.hasAttribute("commandbar-open") || urlbar?.hasAttribute("commandbar");
+      if (closing && performance.now() - started < 1000) {
         setTimeout(go, 10);
         return;
       }
@@ -105,21 +107,27 @@
   }
 
   // In the Actions list nothing is selected while you type, so Enter would do nothing:
-  // run the best match (the first one listed)
+  // run the best match (the first one listed), unless Firefox ranked another action first
   document.getElementById("urlbar")?.addEventListener("keydown", event => {
     if (event.key != "Enter" || event.isComposing) return;
     if (!document.documentElement.hasAttribute("commandbar-open")) return;
     if (gURLBar.searchMode?.source != SOURCE.ACTIONS || gURLBar.view?.selectedElement) return;
-    const best = window.diaCommandBar.find(gURLBar.value)[0];
-    if (!best) return;
+    const firstResult = gURLBar.view?.getResultAtIndex?.(0);
+    if (firstResult && firstResult.payload?.dynamicType !== DYNAMIC_TYPE) return;
+    if (!firstResult) {
+      const firstRow = document.querySelector("#urlbar .urlbarView-results .urlbarView-row");
+      if (firstRow && firstRow.getAttribute("dynamicType") !== DYNAMIC_TYPE) return;
+    }
+    const id = firstResult?.payload?.commandId ?? window.diaCommandBar.find(gURLBar.value)[0]?.command.id;
+    if (!id) return;
     event.preventDefault();
     event.stopPropagation();
-    run(best.command.id);
+    run(id);
   }, true);
 
   // ---------- The provider ----------
 
-  const topWindow = () => BrowserWindowTracker.getTopWindow();
+  const topWindow = () => BrowserWindowTracker.getTopWindow({ allowPopups: true });
 
   class DiaCommandsProvider extends UrlbarProvider {
     get name() {
@@ -139,7 +147,8 @@
     }
 
     startQuery(queryContext, addCallback) {
-      const bar = topWindow()?.diaCommandBar;
+      const win = topWindow();
+      const bar = win?.diaCommandBar;
       if (!bar) return;
       const inActions = !!queryContext.searchMode;
       const text = queryContext.trimmedSearchString;
@@ -147,8 +156,9 @@
       let matches = text ? bar.find(text) : bar.all().map(command => ({ command, score: 0 }));
       if (!matches.length) return;
 
+      const siteMatch = !inActions && win.diaSiteSearch?.(queryContext.searchString);
       let index = 1;
-      if (!inActions && matches[0].score == 2) {
+      if (!inActions && matches[0].score == 2 && !siteMatch?.query) {
         addCallback(this, this.#row(matches[0].command, {
           heuristic: true,
           // Ranked ahead of Firefox's own first-row candidates
@@ -216,7 +226,7 @@
     }
 
     onEngagement(queryContext, controller, details) {
-      topWindow()?.diaCommandBar?.run(details.result.payload.commandId);
+      (controller?.browserWindow ?? topWindow())?.diaCommandBar?.run(details.result.payload.commandId);
     }
   }
 

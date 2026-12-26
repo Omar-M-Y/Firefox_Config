@@ -2,8 +2,9 @@
    Thin outline icons from Lucide (lucide.dev) instead of Firefox's own.
 
    To swap one: put another Lucide SVG in styles/icons/, change stroke="currentColor" in it to
-   stroke="context-fill" (so it follows the toolbar's text colour) and stroke-width="2" to
-   1.75, then point the button's line below at it.
+   stroke="context-fill" stroke-opacity="context-fill-opacity" (so it follows the toolbar's
+   text colour and dimming) and stroke-width="2" to stroke-width="1.75", then point the
+   button's line below at it.
    To get Firefox's own icon back for one button, delete its line. */
 
 #back-button                { list-style-image: url("../icons/arrow-left.svg") !important; }

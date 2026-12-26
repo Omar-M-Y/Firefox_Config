@@ -84,7 +84,7 @@ tab-group
 }
 
 /* ---------- The group's tabs ---------- */
-#tabbrowser-tabs tab-group > :is(.tabbrowser-tab, tab-split-view-wrapper > .tabbrowser-tab)
+#tabbrowser-tabs :is(tab-group > .tabbrowser-tab, tab-group > tab-split-view-wrapper > .tabbrowser-tab)
 {
     /* the mark underneath */
     .tab-group-line
@@ -147,10 +147,11 @@ tab-group[collapsed]
         overflow: clip !important;
     }
 
-    &[hasactivetab]:not([movingtabgroup])
+    &:not([movingtabgroup])
     {
-        .tabbrowser-tab[visuallyselected],
-        & tab-split-view-wrapper .tabbrowser-tab:not([visuallyselected])
+        > .tabbrowser-tab[multiselected],
+        &[hasactivetab] .tabbrowser-tab[visuallyselected],
+        &[hasactivetab] > tab-split-view-wrapper[hasactivetab] > .tabbrowser-tab:not([visuallyselected])
         {
             overflow: visible !important;
         }

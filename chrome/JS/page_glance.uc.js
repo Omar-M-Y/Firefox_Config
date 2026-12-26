@@ -29,12 +29,19 @@
   let glanceBrowser = null;
   let closing = false;
   let page = null; // in a split view, the side the card is over
+  let sourceTab = null; // the tab Glance was opened from
+  let pendingUrl = null; // the URL requested while still loading about:blank
+  let sourcePrincipal = null; // safe triggering principal for fallback tab creation
 
-  // For links_copy.uc.js
+  // For links_copy.uc.js and split_links.sys.mjs
   window.diaGlance = {
     /** The page shown in the card, or null. */
     get browser() {
       return overlay && !closing ? glanceBrowser : null;
+    },
+    /** The tab Glance was opened from, or null. */
+    get sourceTab() {
+      return overlay && !closing ? sourceTab : null;
     },
   };
 
@@ -94,6 +101,9 @@
     const userContextId = sourceBrowser?.getAttribute("usercontextid");
     if (userContextId) glanceBrowser.setAttribute("usercontextid", userContextId);
 
+    const tab = gBrowser.getTabForBrowser(sourceBrowser) ?? gBrowser.selectedTab;
+    sourceTab = tab;
+
     overlay.append(
       html("div", "dia-glance-card", glanceBrowser),
       html(
@@ -101,7 +111,7 @@
         "dia-glance-buttons",
         makeButton("dia-glance-close", "Close (Esc)", close),
         makeButton("dia-glance-expand", "Open in a new tab", expand),
-        window.diaSplit?.canJoin(gBrowser.selectedTab)
+        window.diaSplit?.canJoin(sourceTab)
           ? makeButton("dia-glance-split", "Open in split view", split)
           : null
       )
@@ -109,8 +119,7 @@
     // Laid over the page area, or over the link's side of a split view: added to the window
     // itself and sized to match it, since the page area doesn't show extra elements put
     // inside it.
-    const tab = gBrowser.getTabForBrowser(sourceBrowser) ?? gBrowser.selectedTab;
-    page = tab.splitview ? tab.linkedBrowser : null;
+    page = tab?.splitview ? tab.linkedBrowser : null;
     overlay.toggleAttribute("in-split", !!page);
     pageSize.disconnect();
     if (page) pageSize.observe(page);
@@ -123,12 +132,17 @@
   }
 
   function load(uri, sourceBrowser, principal) {
-    glanceBrowser.loadURI(uri, {
-      triggeringPrincipal:
-        principal ??
-        sourceBrowser?.contentPrincipal ??
-        Services.scriptSecurityManager.createNullPrincipal({}),
-    });
+    pendingUrl = uri.spec;
+    const userContextId = Number(glanceBrowser?.getAttribute("usercontextid")) || 0;
+    let triggeringPrincipal =
+      principal ??
+      sourceBrowser?.contentPrincipal ??
+      Services.scriptSecurityManager.createNullPrincipal({ userContextId });
+    if (triggeringPrincipal.isSystemPrincipal) {
+      triggeringPrincipal = Services.scriptSecurityManager.createNullPrincipal({ userContextId });
+    }
+    sourcePrincipal = triggeringPrincipal;
+    glanceBrowser.loadURI(uri, { triggeringPrincipal });
   }
 
   // Matches the card's backdrop to the page area's position and size.
@@ -143,13 +157,36 @@
       height: area.height + "px",
     });
   }
+  function syncOverlayLayout() {
+    if (!overlay || closing) return;
+    const nextPage = sourceTab?.isConnected && sourceTab.splitview ? sourceTab.linkedBrowser : null;
+    if (nextPage !== page) {
+      pageSize.disconnect();
+      page = nextPage;
+      overlay.toggleAttribute("in-split", !!page);
+      if (page) pageSize.observe(page);
+    }
+    placeOverlay();
+  }
   window.addEventListener("resize", placeOverlay);
   const pageSize = new ResizeObserver(placeOverlay); // dragging the middle of a split
+  const splitObserver = new MutationObserver(syncOverlayLayout);
+  if (gBrowser.tabpanels) {
+    splitObserver.observe(gBrowser.tabpanels, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["splitview", "class", "column"],
+    });
+  }
 
   function close() {
     if (!overlay || closing) return;
     closing = true;
     pageSize.disconnect();
+    page = null;
+    sourceTab = null;
+    pendingUrl = null;
+    sourcePrincipal = null;
     const closingOverlay = overlay;
     closingOverlay.setAttribute("closing", "true");
     document.documentElement.removeAttribute("dia-glance-open");
@@ -166,18 +203,29 @@
 
   // The page shown in the card, in a tab next to the current one
   function makeTab() {
-    const spec = glanceBrowser?.currentURI?.spec;
+    const currentSpec = glanceBrowser?.currentURI?.spec;
+    const spec = currentSpec && currentSpec != "about:blank" ? currentSpec : pendingUrl;
     if (!spec || spec == "about:blank") return null;
-    const options = {
-      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+    const userContextId = Number(glanceBrowser.getAttribute("usercontextid")) || 0;
+    const baseOptions = {
       relatedToCurrent: true,
-      userContextId: Number(glanceBrowser.getAttribute("usercontextid")) || 0,
+      userContextId,
     };
     try {
-      return moveToTab(options);
+      return moveToTab({
+        ...baseOptions,
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+      });
     } catch (e) {
       console.error("[Glance] couldn't move the page to a tab, opening it again:", e);
-      return gBrowser.addTab(spec, options);
+      const fallbackPrincipal =
+        sourcePrincipal && !sourcePrincipal.isSystemPrincipal
+          ? sourcePrincipal
+          : Services.scriptSecurityManager.createNullPrincipal({ userContextId });
+      return gBrowser.addTab(spec, {
+        ...baseOptions,
+        triggeringPrincipal: fallbackPrincipal,
+      });
     }
   }
 
@@ -187,16 +235,20 @@
   // moved to the new page here.
   function moveToTab(options) {
     let listener = null;
+    let stubbedBrowser = null;
     // (Firefox asks for the panel of a new page right before it adds the listener)
+    const prevGetPanelDesc = Object.getOwnPropertyDescriptor(gBrowser, "getPanel");
     const { getPanel } = gBrowser;
     gBrowser.getPanel = function (browser) {
       if (browser.isConnected) return getPanel.call(this, browser);
+      stubbedBrowser = browser;
       Object.defineProperty(browser, "webProgress", {
         configurable: true,
         get: () => ({
           addProgressListener(added, flags) {
             listener = added;
             delete browser.webProgress; // seen it: back to normal
+            stubbedBrowser = null;
             browser.webProgress.addProgressListener(added, flags);
           },
         }),
@@ -212,7 +264,11 @@
         initialBrowsingContextGroupId: glanceBrowser.browsingContext.group.id,
       });
     } finally {
-      delete gBrowser.getPanel;
+      if (prevGetPanelDesc) Object.defineProperty(gBrowser, "getPanel", prevGetPanelDesc);
+      else delete gBrowser.getPanel;
+      if (stubbedBrowser && Object.prototype.hasOwnProperty.call(stubbedBrowser, "webProgress")) {
+        delete stubbedBrowser.webProgress;
+      }
     }
     const browser = tab.linkedBrowser;
     const { id } = glanceBrowser.browsingContext;
@@ -232,23 +288,21 @@
       tab.toggleAttribute("soundplaying", true); // its sound icon
       gBrowser._tabAttrModified(tab, ["soundplaying"]);
     }
-    // Its icon: Firefox only looks for one while a page loads, or when the page adds one
+    // Its icon: Firefox only looks for one while a page loads, so read it without mutating the page DOM
     browser.messageManager.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(`(${findIcon})();`), false);
     return tab;
   }
 
-  // Runs in the page
+  // Runs in the page (read-only so SPAs don't lose their <link> nodes)
   function findIcon() {
     const { document } = content;
-    const icon = document.querySelector('link[rel~="icon" i]');
-    if (icon) {
-      icon.replaceWith(icon.cloneNode());
-    } else if (document.head) {
-      const link = document.createElement("link");
-      link.rel = "icon";
-      link.href = "/favicon.ico";
-      document.head.append(link);
-    }
+    const icon = document.querySelector('link[rel~="icon" i][href]');
+    const href =
+      icon?.href ||
+      (/^https?:/i.test(document.location?.protocol || "")
+        ? new URL("/favicon.ico", document.location.origin).href
+        : "");
+    if (href) sendAsyncMessage("DiaGlance:Icon", { href });
   }
 
   function expand() {
@@ -258,9 +312,9 @@
   }
 
   function split() {
-    const current = gBrowser.selectedTab;
+    const target = sourceTab && sourceTab.isConnected && !sourceTab.closing ? sourceTab : gBrowser.selectedTab;
     const tab = makeTab();
-    if (tab) window.diaSplit.join(current, tab);
+    if (tab && target) window.diaSplit.join(target, tab);
     close();
   }
 
@@ -272,10 +326,11 @@
   let altUpAt = 0;
   window.addEventListener("keydown", event => {
     if (event.key != "Alt") altDownAt = 0; // Alt was for a shortcut
-    else if (!event.repeat) altDownAt = Date.now();
+    else if (!event.repeat && document.hasFocus()) altDownAt = Date.now();
   }, true);
-  // Alt+Tab: Alt is let go in the other window
+  // Alt+Tab or menu bar activation: Alt was not for a click
   window.addEventListener("deactivate", () => (altDownAt = 0));
+  window.addEventListener("DOMMenuBarActive", () => (altDownAt = 0));
   window.addEventListener("keyup", event => {
     if (event.key == "Alt") altUpAt = Date.now();
   }, true);
@@ -350,7 +405,10 @@
         }
         event.preventDefault();
         event.stopImmediatePropagation();
-        sendAsyncMessage("DiaGlance:Click", { url: String(link.href) });
+        sendAsyncMessage("DiaGlance:Click", {
+          url: String(link.href),
+          origin: link.ownerDocument?.location?.origin || "",
+        });
       },
       true
     );
@@ -358,9 +416,35 @@
   try {
     window.messageManager.addMessageListener("DiaGlance:Click", (message) => {
       const browser = message.target;
-      if (browser === glanceBrowser || gBrowser.getTabForBrowser(browser)) {
-        open(message.data.url, browser, browser.contentPrincipal);
+      const inSidebar = browser?.id == "webext-panels-browser" || !!browser?.closest?.("#sidebar-box");
+      if (browser === glanceBrowser || gBrowser.getTabForBrowser(browser) || inSidebar) {
+        let principal = browser.contentPrincipal;
+        const attrs = principal?.originAttributes ?? {
+          userContextId: Number(browser.getAttribute("usercontextid")) || 0,
+        };
+        const origin = message.data?.origin;
+        if (origin == "null") {
+          principal = Services.scriptSecurityManager.createNullPrincipal(attrs);
+        } else if (origin && origin !== principal?.origin) {
+          try {
+            principal = Services.scriptSecurityManager.createContentPrincipal(Services.io.newURI(origin), attrs);
+          } catch (e) {
+            principal = Services.scriptSecurityManager.createNullPrincipal(attrs);
+          }
+        }
+        if (!principal || principal.isSystemPrincipal) {
+          principal = Services.scriptSecurityManager.createNullPrincipal(attrs);
+        }
+        open(message.data.url, browser, principal);
       }
+    });
+    window.messageManager.addMessageListener("DiaGlance:Icon", (message) => {
+      const tab = gBrowser.getTabForBrowser(message.target);
+      const href = message.data?.href;
+      if (!tab || !href || !/^(https?|data):/i.test(href)) return;
+      try {
+        gBrowser.setIcon(tab, href, tab.linkedBrowser?.contentPrincipal);
+      } catch (e) {}
     });
     window.messageManager.loadFrameScript(
       "data:application/javascript;charset=utf-8," +
@@ -370,14 +454,18 @@
   } catch (e) {
     console.error("[Glance] couldn't add the in-tab Alt+click catcher:", e);
   }
-  onClose(() => Services.obs.removeObserver(onGlanceRequest, "dia-glance-open"));
+  onClose(() => {
+    Services.obs.removeObserver(onGlanceRequest, "dia-glance-open");
+    splitObserver.disconnect();
+    pageSize.disconnect();
+  });
 
   // Esc closes the card (when the page in it doesn't use Esc itself).
   window.addEventListener("keydown", event => {
     if (!overlay || closing || event.key != "Escape" || event.defaultPrevented) return;
     event.preventDefault();
     close();
-  }, true);
+  }, false);
 
   // Ctrl+W closes the card, not the page behind it
   const { closeTabOrWindow } = BrowserCommands;

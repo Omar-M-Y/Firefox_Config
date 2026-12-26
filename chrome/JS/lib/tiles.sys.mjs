@@ -23,9 +23,11 @@ const PINNED = "dia.tiles.pinned"; // sites kept first, in order
 const HIDDEN = "dia.tiles.hidden"; // sites taken off the tiles
 
 // Sign-in and consent stops on the way to a site, not places you go
-const PASSING = /^(accounts?|login|signin|auth\d*|sso|oauth|consent|idp?)\./;
+const PASSING = /^(accounts?|login|signin|auth\d*|sso|oauth|consent|idp)\./;
 // Pages of search results
 const RESULTS = /^https?:\/\/[^/]+\/(search|results|s)\b.*[?&](q|query|k|search_query|searchTerm)=/i;
+// Trivial subdomain prefixes that represent the same site (en.wikipedia.org, old.reddit.com, m.facebook.com)
+const TRIVIAL_SUB = /^(www\d*|m|mobile|old|new|[a-z]{2}(-[a-z]{2})?)$/i;
 
 const read = pref => readList(pref).filter(host => typeof host == "string");
 const write = (pref, list) =>
@@ -33,25 +35,47 @@ const write = (pref, list) =>
 
 const cleanTitle = title => (title || "").replace(/^\(\d+\+?\)\s*/, "").trim();
 
+const capitalize = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
 // "youtube.com" -> "YouTube": the site's own spelling if one of its titles has it
 function siteName(host, titles) {
   if (host == "mail.google.com") return "Gmail";
-  let core = host, base = host;
+  const hostname = host.replace(/:\d+$/, "");
+  const port = host.slice(hostname.length);
+  let core = hostname, base = hostname;
   try {
-    base = Services.eTLD.getBaseDomainFromHost(host);
-    core = base.slice(0, base.length - Services.eTLD.getPublicSuffixFromHost(host).length - 1) || host;
+    base = Services.eTLD.getBaseDomainFromHost(hostname);
+    core = base.slice(0, base.length - Services.eTLD.getPublicSuffixFromHost(hostname).length - 1) || hostname;
   } catch (e) {} // an IP address or "localhost"
-  if (base == "google.com" && host != base) core = host.split(".")[0];
+  const sub = hostname != base && hostname.endsWith(`.${base}`)
+    ? hostname.slice(0, hostname.length - base.length - 1)
+    : "";
   const squash = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const wanted = squash(core);
-  for (const title of titles) {
-    for (const part of title.split(/\s+[-–—|·:•]\s+|[|:]\s*/)) {
-      if (part.length <= 24 && squash(part) == wanted) return part.trim();
+  const findSpelling = wanted => {
+    for (const title of titles) {
+      for (const part of title.split(/\s+[-–—|·:•]\s+|[|:]\s*/)) {
+        if (part.length <= 24 && squash(part) == wanted) return part.trim();
+      }
+      const word = title.split(/\s+/).find(w => squash(w) == wanted);
+      if (word) return word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
     }
-    const word = title.split(/\s+/).find(w => squash(w) == wanted);
-    if (word) return word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    return null;
+  };
+  let name;
+  if (base == "google.com" && sub) {
+    const subCore = sub.split(".")[0];
+    name = findSpelling(squash(subCore)) || capitalize(subCore);
+  } else if (sub && !TRIVIAL_SUB.test(sub)) {
+    const subPart = sub.split(".")[0];
+    // Distinct product subdomains (music.youtube.com, mail.proton.me, developer.mozilla.org)
+    name =
+      findSpelling(squash(core + subPart)) ||
+      findSpelling(squash(subPart + core)) ||
+      `${findSpelling(squash(core)) || capitalize(core)} ${capitalize(subPart)}`;
+  } else {
+    name = findSpelling(squash(core)) || capitalize(core);
   }
-  return core.charAt(0).toUpperCase() + core.slice(1);
+  return port ? `${name}${port}` : name;
 }
 
 let cache = null; // { tiles: [{ host, url, name, icon, pinned }], list: [{ url, title, icon }] }
@@ -72,7 +96,7 @@ async function load() {
     const url = row.getResultByName("url");
     const uri = URL.parse(url);
     if (!uri || !/^https?:$/.test(uri.protocol)) continue;
-    const host = uri.hostname.replace(/^www\./, "");
+    const host = uri.host.replace(/^www\./, "");
     if (PASSING.test(host)) continue;
     const title = cleanTitle(row.getResultByName("title"));
     const frecency = row.getResultByName("frecency");
@@ -177,9 +201,9 @@ function replaceTopSites() {
   provider.__diaTiles = true;
   const original = provider.startQuery;
   provider.startQuery = async function (queryContext, addCallback) {
-    const root = lazy.BrowserWindowTracker.getTopWindow()?.document.documentElement;
+    const root = lazy.BrowserWindowTracker.getTopWindow({ allowPopups: true })?.document.documentElement;
     if (!root?.hasAttribute("commandbar-open")) return original.call(this, queryContext, addCallback);
-    const instance = this.queryInstance;
+    const instance = (this.queryInstance = {});
     const { tiles, list } = cache ?? (await DiaTiles.refresh());
     if (!tiles.length) return original.call(this, queryContext, addCallback);
     if (instance != this.queryInstance) return undefined; // another search has started
@@ -192,7 +216,11 @@ function replaceTopSites() {
       if (page.url == queryContext.currentPage) continue;
       const payload = { url: page.url, title: page.title, icon: page.icon };
       const [tab] = open.get(page.url) ?? [];
-      if (tab) payload.userContext = lazy.UrlbarUtils.getUserContextData(tab[0]);
+      if (Array.isArray(tab) && tab[0]) {
+        try {
+          payload.userContext = lazy.UrlbarUtils.getUserContextData(tab[0]);
+        } catch (e) {}
+      }
       addCallback(this, new lazy.UrlbarResult({
         type: tab ? RESULT_TYPE.TAB_SWITCH : RESULT_TYPE.URL,
         source: tab ? RESULT_SOURCE.TABS : RESULT_SOURCE.HISTORY,

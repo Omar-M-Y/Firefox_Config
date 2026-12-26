@@ -49,11 +49,18 @@
     const [, word, rest] = text.match(/^\s*(\S+)\s(.*)$/s) ?? [];
     const site = word && SITES.find(site => site.words.includes(word.toLowerCase()));
     if (!site) return null;
-    const home = site.home ?? new URL("/", site.search).href;
+    let home = site.home;
+    if (!home) {
+      try {
+        home = new URL("/", site.search).href;
+      } catch (e) {
+        return null;
+      }
+    }
     const query = rest.trim();
     return {
-      title: query ? `Search ${site.name} for “${query}”` : `Search ${site.name}`,
-      url: query ? site.search.replace("%s", () => encodeURIComponent(query)) : home,
+      title: query ? `Search ${site.name} for “${query}”` : `Open ${site.name}`,
+      url: query ? site.search.replaceAll("%s", () => encodeURIComponent(query)) : home,
       icon: `page-icon:${home}`, // the site's own, once you've been there
       query,
     };
@@ -70,9 +77,10 @@
     }
 
     #find(queryContext) {
-      const win = BrowserWindowTracker.getTopWindow();
+      const win = BrowserWindowTracker.getTopWindow({ allowPopups: true });
       if (queryContext.searchMode || !win?.document.documentElement.hasAttribute("commandbar-open")) return null;
-      return win.diaSiteSearch?.(queryContext.searchString);
+      const found = win.diaSiteSearch?.(queryContext.searchString);
+      return found ? { win, found } : null;
     }
 
     async isActive(queryContext) {
@@ -80,19 +88,27 @@
     }
 
     startQuery(queryContext, addCallback) {
-      const found = this.#find(queryContext);
-      if (!found) return;
+      const hit = this.#find(queryContext);
+      if (!hit) return;
+      const { win, found } = hit;
       const { title, url, icon, query } = found;
+      const isCmd = !query && !!win.diaCommandBar?.isCommand?.(queryContext.trimmedSearchString);
       addCallback(this, new UrlbarResult({
         type: UrlbarShared.RESULT_TYPE.URL,
         source: UrlbarShared.RESULT_SOURCE.OTHER_LOCAL,
-        heuristic: true,
-        // Ranked ahead of Firefox's own first-row candidates
-        group: UrlbarShared.RESULT_GROUP.HEURISTIC_TEST,
+        ...(isCmd
+          ? { suggestedIndex: 1 }
+          : {
+              heuristic: true,
+              // Ranked ahead of Firefox's own first-row candidates
+              group: UrlbarShared.RESULT_GROUP.HEURISTIC_TEST,
+            }),
         payload: { title, url, icon },
       }));
-      const webSearch = query && webSearchRow(queryContext, 1);
-      if (webSearch) addCallback(this, webSearch);
+      if (!isCmd) {
+        const webSearch = query && webSearchRow(queryContext, 1);
+        if (webSearch) addCallback(this, webSearch);
+      }
     }
   }
 

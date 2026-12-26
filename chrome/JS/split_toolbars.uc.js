@@ -17,7 +17,7 @@
   if (!window.gBrowser) return;
   const panels = document.getElementById("tabbrowser-tabpanels");
   if (!panels) return;
-  const { html, xul, siteOf, pictureOfPage, onClose } = ChromeUtils.importESModule(
+  const { html, xul, siteOf, pageAddress, pictureOfPage, onClose } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -58,11 +58,18 @@
     // The address: click to edit it in the command bar
     const address = html("div", "dia-pane-address");
     address.append(html("span", "dia-pane-host"), html("span", "dia-pane-title"));
+    address.addEventListener("mousedown", e => {
+      if (e.button == 0) e.preventDefault(); // don't blur an open command bar before click toggles/switches
+    });
     address.addEventListener("click", e => {
       e.stopPropagation();
       const t = tab();
       if (!t) return;
-      if (!t.selected) gBrowser.selectedTab = t;
+      const switched = !t.selected;
+      if (switched) gBrowser.selectedTab = t;
+      if (switched && document.documentElement.hasAttribute("commandbar-open")) {
+        window.openLocation?.(e); // dismiss for the old side so the reopen below targets the new side
+      }
       setTimeout(() => window.openLocation?.(e), 0);
     });
 
@@ -87,7 +94,8 @@
       if (t && !t.selected) gBrowser.selectedTab = t;
     });
     bar.addEventListener("auxclick", e => {
-      if (e.button == 1) close.click();
+      if (e.button != 1 || e.target.closest("button")) return;
+      close.click();
     });
     panel.prepend(bar);
     return bar;
@@ -98,7 +106,7 @@
     const bar = panel.querySelector(":scope > .dia-pane-bar") ?? makeBar(panel);
     if (!tab) return;
     const browser = tab.linkedBrowser;
-    bar.querySelector(".dia-pane-host").textContent = siteOf(browser.currentURI);
+    bar.querySelector(".dia-pane-host").textContent = siteOf(pageAddress(browser));
     bar.querySelector(".dia-pane-title").textContent = tab.label;
     bar.querySelector(".dia-pane-back").disabled = !browser.canGoBack;
     bar.querySelector(".dia-pane-forward").disabled = !browser.canGoForward;
@@ -140,12 +148,34 @@
     return [best.r / best.n, best.g / best.n, best.b / best.n].map(Math.round);
   }
 
+  const tintGen = new WeakMap(); // panel -> latest generation number
+
+  function clearTint(panel) {
+    panel.style.removeProperty("--dia-pane-bg");
+    panel.style.removeProperty("--dia-pane-fg");
+    panel.removeAttribute("dia-pane-light");
+  }
+
   async function tint(panel) {
     const tab = tabOf(panel);
     if (!tab || tab.hasAttribute("pending") || !panel.classList.contains("split-view-panel-active")) return;
+    const browser = tab.linkedBrowser;
+    const gen = (tintGen.get(panel) ?? 0) + 1;
+    tintGen.set(panel, gen);
     try {
-      const rgb = await sample(tab.linkedBrowser);
-      if (!rgb) return;
+      const rgb = await sample(browser);
+      if (
+        window.closed ||
+        tintGen.get(panel) !== gen ||
+        tabOf(panel) !== tab ||
+        !panel.classList.contains("split-view-panel-active")
+      ) {
+        return;
+      }
+      if (!rgb) {
+        if (!browser.isRemoteBrowser) clearTint(panel);
+        return;
+      }
       const [r, g, b] = rgb;
       const light = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
       panel.style.setProperty("--dia-pane-bg", `rgb(${r} ${g} ${b})`);
@@ -181,12 +211,10 @@
   // Adaptive Tab Bar Colour has just recoloured the window: the page's top has changed
   const themeChanged = () => { if (inSplit()) tintSoon(50); };
   Services.obs.addObserver(themeChanged, "lightweight-theme-styling-update");
-  onClose(() => Services.obs.removeObserver(themeChanged, "lightweight-theme-styling-update"));
-  // Pages also change colour as they load or switch theme: check again every few
-  // seconds while you're in a split
-  setInterval(() => {
+  // Pages also change colour as they load or switch theme: re-check occasionally while idle
+  const idleTintTimer = setInterval(() => {
     if (inSplit() && !document.hidden) tintSoon(0);
-  }, 2500);
+  }, 10000);
 
   // ---------- The main toolbar's buttons ----------
   // That toolbar is tucked away while you're in a split, so these go beside the window
@@ -197,22 +225,35 @@
   let places = []; // { button, parent, next }: where each came from
 
   function moveTools(split) {
-    if (!tools.isConnected || split == places.length > 0) return;
+    if (!tools.isConnected) return;
     if (split) {
       for (const id of TOOLS) {
         const button = document.getElementById(id);
-        if (!button?.closest("#nav-bar")) continue; // you took it off, or put it elsewhere
+        if (!button?.closest("#nav-bar")) continue; // already moved, removed, or placed elsewhere
         places.push({ button, parent: button.parentNode, next: button.nextSibling });
-        tools.append(button);
+      }
+      // Keep TOOLS order inside #dia-split-tools even if one (e.g. #dia-media) appeared late
+      for (const id of TOOLS) {
+        const button = document.getElementById(id);
+        if (button && places.some(p => p.button === button)) tools.append(button);
       }
       return;
     }
+    if (!places.length) return;
     // The last one first: its neighbour is in place again by then
     for (const { button, parent, next } of places.reverse()) {
-      parent.insertBefore(button, next?.parentNode == parent ? next : null);
+      if (parent?.isConnected) {
+        parent.insertBefore(button, next?.parentNode == parent ? next : null);
+      }
     }
     places = [];
   }
+
+  // Put tools back into #nav-bar synchronously before Customize Mode inspects it
+  const onBeforeCustomization = () => moveTools(false);
+  const onAfterCustomization = () => refresh();
+  window.gNavToolbox?.addEventListener("beforecustomization", onBeforeCustomization);
+  window.gNavToolbox?.addEventListener("aftercustomization", onAfterCustomization);
 
   // Ctrl+D: the bookmark's box opens from the address of the side you're on (the star is in
   // the hidden toolbar, and the box closed at once)
@@ -250,7 +291,7 @@
       for (const panel of panels.querySelectorAll(".split-view-panel")) fill(panel);
       // The main toolbar row is tucked away while you're in a split
       document.documentElement.toggleAttribute("dia-split", !!gBrowser.selectedTab?.splitview);
-      moveTools(inSplit());
+      moveTools(inSplit() && !document.documentElement.hasAttribute("customizing"));
       if (gBrowser.selectedTab?.splitview) tintSoon();
     });
   }
@@ -272,7 +313,8 @@
         // meant to go: replace those the normal way
         const url = tabToReplace?.linkedBrowser?.currentURI?.spec ?? "";
         const throwaway = /^about:(opentabs|newtab|home|blank)$/.test(url);
-        if (throwaway || side < 0 || !other || newTab == other || newTab == tabToReplace) {
+        const invalidNew = !newTab || !newTab.isConnected || newTab.pinned || newTab.hidden || newTab.splitview;
+        if (throwaway || side < 0 || !other || invalidNew || newTab == other || newTab == tabToReplace) {
           return replaceTab.call(this, tabToReplace, newTab);
         }
         this.unsplitTabs("dia_replace");
@@ -281,7 +323,8 @@
         return undefined;
       } catch (e) {
         console.error("[Split view] couldn't keep the replaced tab:", e);
-        return replaceTab.call(this, tabToReplace, newTab);
+        if (this.tabs?.length >= 2) return replaceTab.call(this, tabToReplace, newTab);
+        return undefined;
       }
     };
     Wrapper.prototype.__diaKeepReplaced = true;
@@ -293,13 +336,28 @@
   window.addEventListener("TabSplitViewActivate", refresh);
   window.addEventListener("TabSplitViewDeactivate", refresh);
   // Back/forward availability changes when a side navigates
-  gBrowser.addTabsProgressListener({
+  const progressListener = {
     onLocationChange: refresh,
     onStateChange: refresh,
-  });
+  };
+  gBrowser.addTabsProgressListener(progressListener);
   // Panels added or removed, and panels becoming split ones (only these, so the bars'
   // own text changes don't set this off again)
-  new MutationObserver(refresh).observe(panels, { childList: true });
-  new MutationObserver(refresh).observe(panels, { subtree: true, attributes: true, attributeFilter: ["class", "column"] });
+  const childObserver = new MutationObserver(refresh);
+  childObserver.observe(panels, { childList: true });
+  const attrObserver = new MutationObserver(refresh);
+  attrObserver.observe(panels, { subtree: true, attributes: true, attributeFilter: ["class", "column"] });
+  onClose(() => {
+    Services.obs.removeObserver(themeChanged, "lightweight-theme-styling-update");
+    clearInterval(idleTintTimer);
+    clearTimeout(tintTimer);
+    clearTimeout(scrollTimer);
+    clearTimeout(settleTimer);
+    window.gNavToolbox?.removeEventListener("beforecustomization", onBeforeCustomization);
+    window.gNavToolbox?.removeEventListener("aftercustomization", onAfterCustomization);
+    childObserver.disconnect();
+    attrObserver.disconnect();
+    try { gBrowser.removeTabsProgressListener(progressListener); } catch (e) {}
+  });
   refresh();
 })();

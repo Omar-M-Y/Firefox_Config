@@ -36,6 +36,8 @@
 
   if (isMini) document.documentElement.setAttribute("littlefox", "true");
 
+  let miniCount = 0;
+
   // Opens a mini window, centred on the screen this window is on.
   function openMini(url) {
     const width = Math.min(WIDTH, screen.availWidth - 80);
@@ -44,7 +46,7 @@
     const top = Math.round(screen.availTop + (screen.availHeight - height) / 2);
     return window.openDialog(
       AppConstants.BROWSER_CHROME_URL,
-      NAME_PREFIX + Date.now(),
+      `${NAME_PREFIX}${Date.now()}-${++miniCount}`,
       `chrome,dialog=no,all,width=${width},height=${height},left=${left},top=${top}`,
       ...pageToOpen(url)
     );
@@ -60,19 +62,26 @@
 
   // The same for an address you type in a mini window: opened again in its space
   function watchSites() {
+    if (isPrivate) return;
     const watcher = {
       observe(channel) {
         try {
           if (!(channel instanceof Ci.nsIChannel)) return;
-          const space = spaceForSite(siteOf(channel.URI));
-          const page = space == null ? null : pageStarting(channel, window);
-          if (!page || page.tab.userContextId == space) return;
-          if (siteOf(page.browser.currentURI) == siteOf(page.uri)) return; // already on that site
+          const page = pageStarting(channel, window);
+          if (!page) return;
+          const site = siteOf(page.uri);
+          const space = spaceForSite(site);
+          if (space == null || page.tab.userContextId == space) return;
+          if (siteOf(page.browser.currentURI) == site) return; // already on that site
           channel.cancel(Cr.NS_BINDING_ABORTED);
           const options = page.optionsFor(space);
           setTimeout(() => {
             const old = page.tab;
-            gBrowser.selectedTab = gBrowser.addTab(page.uri.spec, options);
+            const wasSelected = old.isConnected && old.selected;
+            const moved = gBrowser.addTab(page.uri.spec, options);
+            if (wasSelected) gBrowser.selectedTab = moved;
+            // A mini window has no tab bar, so the old page would stay as a tab you cannot see,
+            // and "Open in Firefox" would leave the window open
             if (old.isConnected && !old.closing) gBrowser.removeTab(old);
           }, 0);
         } catch (e) {
@@ -200,19 +209,31 @@
           window.fullScreen ||
           (gURLBar.focused && gURLBar.valueIsTyped && gURLBar.value) || // typing an address: Esc undoes it first
           gURLBar.view?.isOpen ||
-          document.querySelector("panel[panelopen], menupopup[open]") ||
+          document.querySelector("panel[panelopen], menupopup[open], .dialogOverlay[open], dialog[open], .tabmodalprompt") ||
           event.target.closest?.("findbar") || // closes itself
           closeFindBar() ||
           stillTyping()
         ) {
           return;
         }
-        window.close();
+        if (typeof window.BrowserCommands?.tryToCloseWindow == "function") {
+          window.BrowserCommands.tryToCloseWindow();
+        } else if (typeof window.WindowIsClosing != "function" || window.WindowIsClosing()) {
+          window.close();
+        }
       });
       if (!isPrivate) {
         watchSites();
         showSpaceColour();
         gBrowser.tabContainer.addEventListener("TabSelect", showSpaceColour);
+        const spaceObserver = { observe: showSpaceColour };
+        Services.prefs.addObserver("dia.spaces", spaceObserver);
+        const topics = ["contextual-identity-updated", "contextual-identity-deleted"];
+        for (const topic of topics) Services.obs.addObserver(spaceObserver, topic);
+        onClose(() => {
+          Services.prefs.removeObserver("dia.spaces", spaceObserver);
+          for (const topic of topics) Services.obs.removeObserver(spaceObserver, topic);
+        });
       }
     }
 

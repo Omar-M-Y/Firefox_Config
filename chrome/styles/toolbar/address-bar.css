@@ -19,9 +19,14 @@
 
     /* The small chips at the left (site/"Firefox" badge, search engine picker) */
     :is(#identity-icon-box, #identity-permission-box, #tracking-protection-icon-container,
-        #searchmode-switcher, #urlbar-searchmode-switcher):not(:hover)
+        .searchmode-switcher):not(:hover)
     {
         background-color: transparent !important;
+    }
+
+    .searchmode-switcher:not(:hover)
+    {
+        --button-background-color-muted: transparent !important;
     }
 }
 

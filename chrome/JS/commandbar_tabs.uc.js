@@ -10,7 +10,8 @@
 // ==/UserScript==
 
 (function () {
-  const { addResultSource } = ChromeUtils.importESModule(
+  if (!window.gBrowser) return;
+  const { addResultSource, webSearchRow } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -38,40 +39,44 @@
 
   // ---------- Finding tabs ----------
   const SKIP = /^about:(blank|newtab|home|privatebrowsing)$/;
+  const topWindow = () => BrowserWindowTracker.getTopWindow({ allowPopups: true });
 
   // How well a tab matches: 3 title starts with it, 2 a word in the title or the
   // site starts with it, 1 everything typed appears somewhere, 0 no match.
-  function score(query, words, title, url, host) {
+  function score(query, words, wordStart, title, url, host) {
     const t = title.toLowerCase();
     const h = host.toLowerCase().replace(/^www\./, "");
     const u = url.toLowerCase();
-    if (!words.every(w => t.includes(w) || u.includes(w))) return 0;
+    if (!words.every(w => t.includes(w) || u.includes(w) || h.includes(w))) return 0;
     if (t.startsWith(query)) return 3;
-    const wordStart = new RegExp(`(^|[^\\p{L}\\p{N}])${RegExp.escape?.(query) ?? query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u");
     if (h.startsWith(query) || wordStart.test(t)) return 2;
     return 1;
   }
 
-  function findTabs(queryContext) {
+  function findTabs(queryContext, topWin) {
     const query = queryContext.trimmedLowerCaseSearchString;
     const words = query.split(/\s+/).filter(Boolean);
+    const escaped = RegExp.escape?.(query) ?? query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const wordStart = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}`, "u");
+    const activeSelected = topWin?.gBrowser?.selectedTab ?? null;
     const found = [];
     for (const win of BrowserWindowTracker.orderedWindows) {
       if (win.closed || !win.gBrowser) continue;
       // Private windows only see private tabs, and the other way round
       if (PrivateBrowsingUtils.isWindowPrivate(win) != !!queryContext.isPrivate) continue;
-      const selected = win.gBrowser.selectedTab;
       for (const tab of win.gBrowser.tabs) {
-        if (tab === selected || tab.closing) continue;
+        if (tab === activeSelected || tab.closing) continue;
         let url = "";
+        let displayUrl = "";
         let host = "";
         try {
           const uri = tab.linkedBrowser.currentURI;
           url = uri.spec;
-          host = uri.host || "";
+          displayUrl = uri.displaySpec || url;
+          host = uri.displayHost || uri.host || "";
         } catch (e) {}
         if (!url || SKIP.test(url)) continue;
-        const s = score(query, words, tab.label || "", url, host);
+        const s = score(query, words, wordStart, tab.label || "", displayUrl, host);
         if (s > 0) {
           found.push({
             tab,
@@ -120,14 +125,15 @@
     async isActive(queryContext) {
       if (!queryContext.trimmedSearchString || queryContext.searchMode) return false;
       // Only while the command bar is open (the address bar on its own is unchanged)
-      const win = BrowserWindowTracker.getTopWindow();
+      const win = topWindow();
       return !!win?.document.documentElement.hasAttribute("commandbar-open");
     }
 
     startQuery(queryContext, addCallback) {
+      const win = topWindow();
       let matches;
       try {
-        matches = findTabs(queryContext);
+        matches = findTabs(queryContext, win);
       } catch (e) {
         console.error("[command bar tabs]", e);
         return;
@@ -137,16 +143,19 @@
       // A clear match takes the first row, so Enter switches to it
       let index = 1;
       const best = matches[0];
-      // (unless it's a command or a site search, which take that row:
-      // commandbar_commands.uc.js and commandbar_sites.uc.js)
-      const win = BrowserWindowTracker.getTopWindow();
+      const raw = queryContext.trimmedSearchString;
+      const looksLikeUrl = !/\s/.test(raw) && (/[./]/.test(raw) || /^[a-z][a-z0-9+.-]*:/i.test(raw));
+      const editMode = win?.diaOpensInNewTab && !win.diaOpensInNewTab();
+      // (unless it's a command, a site search, a URL/domain, or Ctrl+L edit mode)
       const taken =
-        win?.diaCommandBar?.isCommand(queryContext.trimmedSearchString) ||
+        win?.diaCommandBar?.isCommand(raw) ||
         win?.diaSiteSearch?.(queryContext.searchString);
       if (
         !taken &&
+        !looksLikeUrl &&
+        !editMode &&
         best.score >= 2 &&
-        queryContext.trimmedSearchString.length >= MIN_FIRST_ROW_LENGTH &&
+        raw.length >= MIN_FIRST_ROW_LENGTH &&
         queryContext.allowAutofill !== false
       ) {
         addCallback(
@@ -158,6 +167,11 @@
           })
         );
         matches = matches.slice(1);
+        const webSearch = webSearchRow(queryContext, index);
+        if (webSearch) {
+          addCallback(this, webSearch);
+          index++;
+        }
       }
 
       // The rest straight under the first row

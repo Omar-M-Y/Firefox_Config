@@ -27,12 +27,13 @@
     const label = html("span", { class: "dia-site", "aria-hidden": "true" }); // (screen readers have the full address)
     box.append(label);
 
+    let hasName = false;
     let last = null;
     let restWidth = 0; // the room for the name when the bar isn't hovered
     let leftAt = 0; // when the mouse last left the bar
     function measure() {
       // (the command bar moves the address bar: measured again when it's back)
-      if (!urlbar.hasAttribute("dia-site") || urlbar.hasAttribute("commandbar")) return;
+      if (!hasName || urlbar.hasAttribute("commandbar")) return;
       if (urlbar.matches(":focus-within")) return;
       const hovered = urlbar.matches(":hover");
       const room = box.getBoundingClientRect();
@@ -47,14 +48,29 @@
       // leave those to Firefox's own address, which scrolls to it
       if (width > space) {
         urlbar.removeAttribute("dia-site");
+        last = null;
         return;
+      }
+      if (!urlbar.hasAttribute("dia-site")) {
+        last = null;
+        urlbar.setAttribute("dia-site", "");
       }
       const bar = urlbar.getBoundingClientRect();
       const middle = isMini ? window.innerWidth / 2 : bar.left + bar.width / 2;
-      const left = Math.round(Math.max(0, Math.min(middle - width / 2 - room.left, space - width)));
-      if (left === last) return;
-      last = left;
-      const place = `${left}px`;
+      const rtl = getComputedStyle(urlbar).direction == "rtl";
+      if (rtl) {
+        label.style.left = "auto";
+        label.style.insetInlineStart = "0";
+      } else if (label.style.left) {
+        label.style.left = "";
+        label.style.insetInlineStart = "";
+      }
+      const rawOffset = rtl ? room.right - (middle + width / 2) : middle - width / 2 - room.left;
+      const offset = Math.round(Math.max(0, Math.min(rawOffset, space - width)));
+      const shift = rtl ? -offset : offset;
+      if (shift === last) return;
+      last = shift;
+      const place = `${shift}px`;
       // Hovered (the name is away) or just left (it's gliding back): keep the animation
       if (hovered || performance.now() - leftAt < 600) {
         label.style.setProperty("--dia-site-left", place);
@@ -68,29 +84,51 @@
     }
 
     function update() {
-      const host = siteOf(pageAddress(gBrowser.selectedBrowser));
+      const browser = gBrowser.selectedBrowser;
+      if (!browser) return;
+      const host = siteOf(pageAddress(browser));
       if (label.textContent !== host) label.textContent = host;
+      hasName = !!host;
       // Coming from a page without a site: place the name afresh, so it doesn't slide in
-      if (host && !urlbar.hasAttribute("dia-site")) last = null;
-      urlbar.toggleAttribute("dia-site", !!host);
+      if (hasName && !urlbar.hasAttribute("dia-site")) last = null;
+      urlbar.toggleAttribute("dia-site", hasName);
       measure();
     }
 
     const sizes = new ResizeObserver(measure);
     sizes.observe(label);
     sizes.observe(box);
+    const cmdObserver = new MutationObserver(() => {
+      if (!urlbar.hasAttribute("commandbar")) measure();
+    });
+    cmdObserver.observe(urlbar, { attributes: true, attributeFilter: ["commandbar"] });
     urlbar.addEventListener("mouseleave", () => {
       leftAt = performance.now();
       setTimeout(measure);
     });
     // Coming from a new tab, the bar has the cursor until just after the tab changes
     urlbar.addEventListener("focusout", () => setTimeout(measure));
-    const listener = { onLocationChange: update, onSecurityChange: update };
+    const listener = {
+      onLocationChange(aWebProgress) {
+        if (aWebProgress && "isTopLevel" in aWebProgress && !aWebProgress.isTopLevel) return;
+        update();
+      },
+      onSecurityChange(aWebProgress) {
+        if (aWebProgress && "isTopLevel" in aWebProgress && !aWebProgress.isTopLevel) return;
+        update();
+      },
+    };
+    const onResize = () => {
+      restWidth = 0;
+      update();
+    };
     gBrowser.addProgressListener(listener);
-    window.addEventListener("resize", update); // a name may fit now, or not any more
+    window.addEventListener("resize", onResize); // a name may fit now, or not any more
     onClose(() => {
       sizes.disconnect();
+      cmdObserver.disconnect();
       gBrowser.removeProgressListener(listener);
+      window.removeEventListener("resize", onResize);
     });
     update();
   }

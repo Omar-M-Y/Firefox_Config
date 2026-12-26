@@ -23,8 +23,6 @@
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
-  window.__diaDownloadRename = true; // for update_check.uc.js
-
   const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
   const { PlacesUtils } = ChromeUtils.importESModule("resource://gre/modules/PlacesUtils.sys.mjs");
   const { createEngine } = ChromeUtils.importESModule("chrome://global/content/ml/EngineProcess.sys.mjs");
@@ -33,6 +31,7 @@
   const MAX_NAME = 60;
   const AI_TIMEOUT_MS = 30 * 1000;
   const BAD_CHARS = /[<>:"/\\|?*\u0000-\u001f]/g;
+  const RESERVED_NAME = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 
   // ---------- Which names need tidying ----------
 
@@ -103,8 +102,8 @@
       pdfjs.GlobalWorkerOptions.workerSrc = "resource://pdf.js/build/pdf.worker.mjs";
       const data = await IOUtils.read(path, { maxBytes: 50 * 1024 * 1024 });
       const task = pdfjs.getDocument({ data, isEvalSupported: false });
-      const doc = await task.promise;
       try {
+        const doc = await task.promise;
         const meta = await doc.getMetadata().catch(() => null);
         const page = await doc.getPage(1);
         const items = (await page.getTextContent()).items.filter(i => i.str?.trim());
@@ -126,7 +125,11 @@
   }
 
   // A title that is really just a file name or code says nothing
-  const meaningful = s => !!s && /[a-z]{3,}/i.test(s) && !/\.(pdf|docx?|html?)$/i.test(s.trim()) && !looksMessy(s);
+  const meaningful = s =>
+    !!s &&
+    (/\p{L}{3,}/u.test(s) || /(?:(?![\x00-\x7f])\p{L}){2,}/u.test(s)) &&
+    !/\.(pdf|docx?|html?)$/i.test(s.trim()) &&
+    !looksMessy(s);
 
   // ---------- The local model ----------
 
@@ -150,9 +153,13 @@
     // first time, each bit of progress gives it more time.
     const abort = new AbortController();
     let timer;
+    let timedOutFlag = false;
     const giveUpIn = ms => {
       clearTimeout(timer);
-      timer = setTimeout(() => abort.abort(new Error("the local model took too long")), ms);
+      timer = setTimeout(() => {
+        timedOutFlag = true;
+        abort.abort(new Error("the local model took too long"));
+      }, ms);
     };
     giveUpIn(AI_TIMEOUT_MS);
     const timedOut = new Promise((_, reject) =>
@@ -160,17 +167,20 @@
     );
 
     let engine;
+    const runPromise = run();
+    runPromise.catch(() => {}); // prevent unhandled rejection if timedOut wins the race
     try {
-      return await Promise.race([timedOut, run()]);
+      return await Promise.race([timedOut, runPromise]);
     } finally {
+      timedOutFlag = true;
       clearTimeout(timer);
       try { await engine?.terminate?.(); } catch (e) {}
     }
 
     async function run() {
-      engine = await createEngine({
+      const created = await createEngine({
         backend: "llama.cpp",
-        engineId: "link-preview",
+        engineId: "dia-download-rename",
         featureId: "link-preview",
         modelFile: "smollm2-360m-instruct-q8_0.gguf",
         modelHubRootUrl: "https://model-hub.mozilla.org",
@@ -181,8 +191,13 @@
         useMlock: false,
         useMmap: false,
       }, data => {
-        if (data?.type == "download") giveUpIn(AI_TIMEOUT_MS); // still downloading: keep waiting
+        if (data?.type == "download" && !timedOutFlag) giveUpIn(AI_TIMEOUT_MS); // still downloading: keep waiting
       }, abort.signal);
+      if (timedOutFlag) {
+        try { await created?.terminate?.(); } catch (e) {}
+        return "";
+      }
+      engine = created;
       let text = "";
       for await (const chunk of engine.runWithGenerator({
         nPredict: 24,
@@ -191,6 +206,7 @@
           { role: "user", content: user },
         ],
       })) {
+        if (timedOutFlag) break;
         text += chunk.text || "";
       }
       return text;
@@ -204,9 +220,11 @@
       .replace(/[*_`"'“”‘’]/g, "")
       .replace(BAD_CHARS, " ");
     if (ext && name.toLowerCase().endsWith(ext.toLowerCase())) name = name.slice(0, -ext.length);
-    name = name.replace(/\.+$/, "").replace(/\s+/g, " ").trim();
+    name = name.replace(/[. ]+$/, "").replace(/\s+/g, " ").trim();
     if (name.length > MAX_NAME) name = name.slice(0, MAX_NAME).replace(/\s+\S*$/, "").trim();
-    return name.length >= 3 && /[a-z]/i.test(name) ? name : "";
+    name = name.replace(/[. ]+$/, "").trim();
+    if (RESERVED_NAME.test(name)) return "";
+    return name.length >= 3 && /\p{L}/u.test(name) ? name : "";
   }
 
   // ---------- Renaming the file ----------
@@ -244,7 +262,9 @@
   // Waits until no tab shows the file. (They can also go to another page.)
   const LOOK_AGAIN_MS = 3000;
   async function untilNotOpen(path) {
-    while (tabsShowing(path).length) await new Promise(resolve => setTimeout(resolve, LOOK_AGAIN_MS));
+    while (!window.closed && tabsShowing(path).length && (await IOUtils.exists(path))) {
+      await new Promise(resolve => setTimeout(resolve, LOOK_AGAIN_MS));
+    }
   }
 
   // Firefox keeps where each download went in your history, and lists it from there after a
@@ -263,19 +283,50 @@
 
   async function renameTo(download, base, { keepExt = true, original = null } = {}) {
     const oldPath = download.target.path;
+    const dir = PathUtils.parent(oldPath);
     const { ext } = splitName(PathUtils.filename(oldPath));
     const parts = keepExt ? { base, ext } : splitName(base);
-    const newPath = await freePath(PathUtils.parent(oldPath), parts.base, parts.ext);
+    const desiredPath = PathUtils.join(dir, parts.base + parts.ext);
+    if (desiredPath === oldPath) return oldPath;
+    const caseOnly = oldPath.toLowerCase() === desiredPath.toLowerCase();
     const tabs = tabsShowing(oldPath);
-    await IOUtils.move(oldPath, newPath, { noOverwrite: true });
+
+    let newPath;
+    if (caseOnly) {
+      // Two-step rename through a temp name so case-insensitive filesystems (Windows NTFS)
+      // update the casing without colliding with the file itself
+      const tempPath = await freePath(dir, `${parts.base}.dia-tmp-${Date.now()}`, parts.ext);
+      await IOUtils.move(oldPath, tempPath, { noOverwrite: true });
+      try {
+        await IOUtils.move(tempPath, desiredPath, { noOverwrite: true });
+      } catch (e) {
+        try { await IOUtils.move(tempPath, oldPath, { noOverwrite: true }); } catch (_) {}
+        throw e;
+      }
+      newPath = desiredPath;
+    } else {
+      for (let attempt = 0; ; attempt++) {
+        newPath = await freePath(dir, parts.base, parts.ext);
+        try {
+          await IOUtils.move(oldPath, newPath, { noOverwrite: true });
+          break;
+        } catch (e) {
+          const existsErr = e?.name == "ExistsError" || /exists/i.test(e?.message || "");
+          if (!existsErr || attempt >= 5) throw e;
+        }
+      }
+    }
     noteOriginal(download, newPath, original);
     download.target.path = newPath;
     if (download._notifyChange) download._notifyChange(); // updates the downloads panel and saves the list
     else await download.refresh?.(); // (one from before a restart)
     await tellHistory(download);
-    // Tabs with the file open go to its new address
+    // Tabs with the file open go to its new address (preserving any #fragment)
     for (const tab of tabs) {
-      tab.linkedBrowser.loadURI(Services.io.newURI(PathUtils.toFileURI(newPath)), {
+      if (!tab.isConnected || tab.closing || !tab.linkedBrowser) continue;
+      const ref = tab.linkedBrowser.currentURI?.ref;
+      const nextURI = PathUtils.toFileURI(newPath) + (ref ? "#" + ref : "");
+      tab.linkedBrowser.loadURI(Services.io.newURI(nextURI), {
         triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
         loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_REPLACE_HISTORY,
       });
@@ -323,7 +374,7 @@
     // The model is small and sometimes makes things up. Only keep its name if it
     // shares a word with what it was given; words run together ("sunsetoverlake...")
     // or nothing usable also fall back to the page title.
-    const words = s => new Set((s.toLowerCase().match(/[a-z0-9]{3,}/g) || []));
+    const words = s => new Set((s.toLowerCase().match(/[\p{L}\p{N}]{3,}|(?:(?![\x00-\x7f])\p{L}){2,}/gu) || []));
     const known = words(`${title} ${fileName} ${contents}`);
     const related = [...words(name)].some(w => known.has(w));
     if (!name || !related || (!/\s/.test(name) && name.length > 14)) name = tidy(title, ext);
@@ -333,7 +384,7 @@
     // (not waited for: other downloads needn't wait for this one)
     untilNotOpen(oldPath)
       .then(async () => {
-        if (!(await IOUtils.exists(oldPath)) || download.target.path != oldPath) return log("the file was moved or deleted meanwhile");
+        if (window.closed || !(await IOUtils.exists(oldPath)) || download.target.path != oldPath) return log("the file was moved or deleted meanwhile");
         const newPath = await renameTo(download, name, { original: fileName });
         return log(`now "${PathUtils.filename(newPath)}"`);
       })
@@ -346,7 +397,7 @@
     onDownloadChanged(download) {
       if (!download.succeeded || download._diaRenameClaimed) return;
       download._diaRenameClaimed = true; // the first window to see it handles it
-      if (!download.target?.path) return;
+      if (download._diaCardWindow == "none" || !download.target?.path) return; // skip screenshots
       queue = queue
         .then(() => aiRename(download))
         .catch(e => console.error("[AI download names] couldn't rename:", e));
@@ -354,14 +405,22 @@
   };
 
   let list;
-  Downloads.getList(Downloads.ALL).then(l => {
-    list = l;
-    // Mark downloads already finished before this window opened, so they're left alone
-    l.getAll().then(all => {
+  Downloads.getList(Downloads.ALL)
+    .then(async l => {
+      if (window.closed) return;
+      list = l;
+      // Mark downloads already finished before this window opened, so they're left alone
+      const all = await l.getAll();
+      if (window.closed) return;
       for (const d of all) if (d.succeeded) d._diaRenameClaimed = true;
-      l.addView(view);
-    });
-  });
+      await l.addView(view);
+      if (window.closed) {
+        l.removeView(view);
+        return;
+      }
+      window.__diaDownloadRename = true; // for update_check.uc.js
+    })
+    .catch(e => console.error("[AI download names] couldn't start:", e));
   onClose(() => list?.removeView(view));
 
   // ---------- Right-click menu in the downloads panel ----------
@@ -375,12 +434,17 @@
     const current = PathUtils.filename(download.target.path);
     const input = { value: current };
     if (!Services.prompt.prompt(window, "Rename download", "New name:", input, null, {})) return;
-    let name = input.value.replace(BAD_CHARS, " ").replace(/\s+/g, " ").trim();
-    if (!name || name == current) return;
+    let name = input.value.replace(BAD_CHARS, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim();
+    if (!name || name == "." || name == ".." || name == current) return;
     // no extension typed: keep the old one
-    const typedExt = splitName(name).ext;
+    const { base, ext: typedExt } = splitName(name);
+    const cleanBase = base.replace(/[. ]+$/, "").trim();
+    if (!cleanBase || cleanBase == "." || cleanBase == "..") return;
+    const safeBase = RESERVED_NAME.test(cleanBase) ? `${cleanBase}_` : cleanBase;
+    const finalName = typedExt ? safeBase + typedExt : safeBase;
+    if (finalName == current) return;
     try {
-      await renameTo(download, name, { keepExt: !typedExt });
+      await renameTo(download, finalName, { keepExt: !typedExt });
     } catch (e) {
       console.error("[AI download names] rename failed:", e);
       Services.prompt.alert(window, "Rename download", "Couldn't rename the file: " + e.message);

@@ -36,8 +36,10 @@
 
   const windowId = window.docShell.outerWindowID;
   let pageColours = null; // what the extension painted last in this window
+  let resetting = false;
 
   function keepPageColours(subject) {
+    if (resetting) return;
     const change = subject?.wrappedJSObject;
     if (change?.window == windowId) {
       pageColours = change.theme ? change : null;
@@ -51,11 +53,16 @@
   // they're there
   const extensions = {
     gone(addon) {
-      if (!pageColours || addon.id != pageColours.theme.id) return;
+      if (!pageColours || addon.id != pageColours.theme?.id) return;
       pageColours = null;
       const yours = { ...LightweightThemeManager.themeData, window: windowId };
       yours.wrappedJSObject = yours; // (Firefox reads the theme through this)
-      Services.obs.notifyObservers(yours, THEME_CHANGED);
+      resetting = true;
+      try {
+        Services.obs.notifyObservers(yours, THEME_CHANGED);
+      } finally {
+        resetting = false;
+      }
     },
     onDisabled: addon => extensions.gone(addon),
     onUninstalled: addon => extensions.gone(addon),
@@ -75,7 +82,7 @@
   Object.defineProperty(window, "diaPageColours", { get: () => pageColours });
   if (isMini) {
     const { BrowserWindowTracker } = ChromeUtils.importESModule("resource:///modules/BrowserWindowTracker.sys.mjs");
-    const last = BrowserWindowTracker.orderedWindows.find(win => win != window && win.diaPageColours);
+    const last = BrowserWindowTracker.orderedWindows.find(win => win != window && !win.closed && win.diaPageColours);
     if (last) {
       const colours = { ...last.diaPageColours, window: windowId };
       colours.wrappedJSObject = colours; // (Firefox reads the theme through this)
@@ -85,11 +92,13 @@
 
   // ---------- The theme's pictures ----------
 
+  const darkQuery = window.matchMedia("(-moz-system-dark-theme)");
+
   /** The pictures of the theme that's turned on, the top one first; [] if it has none. */
   function themePictures() {
     // (themeData is the theme you turned on, not the colours an extension puts over it)
     const { theme, darkTheme } = LightweightThemeManager.themeData;
-    const dark = darkTheme && window.matchMedia("(-moz-system-dark-theme)").matches;
+    const dark = darkTheme && darkQuery.matches;
     const used = dark ? darkTheme : theme;
     if (!used) return [];
     const list = value => value?.split(",").map(part => part.trim()) ?? [];
@@ -110,8 +119,11 @@
   /** The picture as CSS. A theme can also describe a gradient: { "linear-gradient": "..." } */
   function asCss(source) {
     if (typeof source == "string") return `url("${CSS.escape(source)}")`;
-    const [[gradient, colours]] = Object.entries(source);
-    return `${gradient}(${colours})`;
+    if (source && typeof source == "object") {
+      const entry = Object.entries(source)[0];
+      if (entry) return `${entry[0]}(${entry[1]})`;
+    }
+    return "none";
   }
 
   const load = source =>
@@ -159,14 +171,14 @@
     const pictures = isOn() ? themePictures() : [];
     const key = JSON.stringify(pictures);
     if (key == shown) return;
-    shown = key;
     const mine = ++turn;
     if (!pictures.length) {
       root.removeAttribute("dia-theme-blend");
+      shown = key;
       return;
     }
     const images = await Promise.all(pictures.map(picture => load(picture.source)));
-    if (mine != turn) return; // another theme in the meantime
+    if (mine != turn || window.closed) return; // another theme in the meantime
 
     const set = (name, value) => root.style.setProperty(name, value);
     set("--dia-blend-pictures", pictures.map(picture => asCss(picture.source)).join(", "));
@@ -183,49 +195,73 @@
     set("--dia-blend-contrast", clamp(0.5, 0.18 / Math.max(level.spread * brightness, 0.01), 2).toFixed(2));
 
     // A picture that doesn't fill the window is made bigger until it reaches far enough
-    const narrow = pictures.every((picture, i) => images[i] && picture.tiling == "no-repeat" && picture.size == "auto");
-    const widest = Math.max(...images.map(image => image?.naturalWidth ?? 0));
-    set("--dia-blend-width", narrow ? `max(${widest}px, var(--dia-blend-reach))` : "100vw");
+    const narrow = pictures.every(
+      (picture, i) => images[i]?.naturalWidth > 0 && picture.tiling == "no-repeat" && picture.size == "auto"
+    );
+    const widest = Math.max(0, ...images.map(image => image?.naturalWidth ?? 0));
+    const scale = narrow && widest > 0;
+    set("--dia-blend-width", scale ? `max(${widest}px, var(--dia-blend-reach))` : "100vw");
     set("--dia-blend-size", pictures.map((picture, i) =>
-      narrow ? `calc(var(--dia-blend-width) * ${images[i].naturalWidth / widest}) auto` : picture.size
+      scale ? `calc(var(--dia-blend-width) * ${images[i].naturalWidth / widest}) auto` : picture.size
     ).join(", "));
     root.setAttribute("dia-theme-blend", "");
+    shown = key;
   }
 
   // The picture goes down to the bottom of the toolbar (or of the tab bar, when a split view
   // hides the toolbar), and its two parts have to line up
   const toolbox = document.getElementById("navigator-toolbox");
   const toolbar = document.getElementById("nav-bar");
-  const sizes = new ResizeObserver(() => {
-    const whole = toolbox.getBoundingClientRect();
-    const bar = toolbar.getBoundingClientRect();
-    root.style.setProperty("--dia-blend-bar-top", bar.top - whole.top + "px");
-    root.style.setProperty("--dia-blend-height", (bar.height ? bar.bottom - whole.top : whole.height) + "px");
-  });
-  sizes.observe(toolbox);
-  sizes.observe(toolbar);
+  if (toolbox && toolbar) {
+    const sizes = new ResizeObserver(() => {
+      const whole = toolbox.getBoundingClientRect();
+      const bar = toolbar.getBoundingClientRect();
+      root.style.setProperty("--dia-blend-bar-top", bar.top - whole.top + "px");
+      root.style.setProperty("--dia-blend-height", (bar.height ? bar.bottom - whole.top : whole.height) + "px");
+    });
+    sizes.observe(toolbox);
+    sizes.observe(toolbar);
+    onClose(() => sizes.disconnect());
+  }
 
   // ---------- Moving only in the window you're using ----------
   // (This is for all moving pictures of the window itself; pages have their own)
 
-  const MOVE = Ci.imgIContainer.kNormalAnimMode, REST = Ci.imgIContainer.kDontAnimMode;
+  const MOVE = Ci.imgIContainer.kNormalAnimMode;
+  const ONCE = Ci.imgIContainer.kLoopOnceAnimMode;
+  const REST = Ci.imgIContainer.kDontAnimMode;
+  const prefAnimMode = () => {
+    const mode = Services.prefs.getStringPref("image.animation_mode", "normal");
+    return mode == "none" ? REST : mode == "once" ? ONCE : MOVE;
+  };
 
   let inUse = Services.focus.activeWindow == window;
+  let paused = false;
 
   function moveOrRest() {
+    const pref = prefAnimMode();
     const rest = root.hasAttribute("dia-theme-blend") && !(inUse && motionSpeed() > 0);
-    window.windowUtils.imageAnimationMode = rest ? REST : MOVE;
+    if (rest) {
+      if (pref == MOVE) {
+        window.windowUtils.imageAnimationMode = REST;
+        paused = true;
+      }
+    } else if (paused) {
+      window.windowUtils.imageAnimationMode = pref;
+      paused = false;
+    }
   }
 
   const refresh = () => update().then(moveOrRest).catch(e => console.error("[Theme blend]", e));
 
   Services.obs.addObserver(refresh, THEME_CHANGED);
   Services.prefs.addObserver(PREF, refresh);
+  darkQuery.addEventListener("change", refresh);
   onClose(() => {
     Services.obs.removeObserver(refresh, THEME_CHANGED);
     Services.prefs.removeObserver(PREF, refresh);
+    darkQuery.removeEventListener("change", refresh);
   });
-  window.matchMedia("(-moz-system-dark-theme)").addEventListener("change", refresh);
   for (const type of ["activate", "deactivate"]) {
     window.addEventListener(type, event => {
       if (event.target != window) return;
