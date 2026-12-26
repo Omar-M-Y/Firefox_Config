@@ -142,6 +142,10 @@
       fn(gBrowser, "addTabSplitView");
       yes(customElements.get("tab-split-view-wrapper")?.prototype.__diaKeepReplaced, "replaceTab() isn't taken over");
     }],
+    ["Full-screen videos in their own Space", "video_space.uc.js", () => {
+      const { DOMFullscreenParent } = ChromeUtils.importESModule("resource:///actors/DOMFullscreenParent.sys.mjs");
+      yes(DOMFullscreenParent.prototype.__diaVideoSpace, "full-screen requests aren't taken over");
+    }],
     ["Glance", "page_glance.uc.js", () => {
       const { ClickHandlerParent } = ChromeUtils.importESModule("resource:///actors/ClickHandlerParent.sys.mjs");
       fn(ClickHandlerParent.prototype, "diaGlanceOriginalContentAreaClick");
