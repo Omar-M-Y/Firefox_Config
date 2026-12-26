@@ -4,6 +4,7 @@
 @import "sidebar.css";              /* the sidebar floating over the page */
 @import "split-view.css";           /* two pages side by side, each with its own toolbar */
 @import "glance.css";               /* Alt+click: a quick look at a link */
+@import "tab-overview.css";         /* Ctrl+Alt+O: all your tabs as pictures */
 @import "loading-line.css";         /* the thin line while a page loads */
 @import "message.css";              /* small messages: "Link copied", "Tab closed, Undo", "110%" */
 @import "find-bar.css";             /* Ctrl+F */

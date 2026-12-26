@@ -161,6 +161,11 @@
       exists("ctrlTab-panel", "ctrlTab-previews");
       yes(window.ctrlTab?.__dia, "Firefox's ctrlTab has changed");
     }],
+    ["Tab overview", "tabs_overview.uc.js", () => {
+      yes(window.__diaOverview, "the script stopped early");
+      const { PageThumbs } = ChromeUtils.importESModule("resource://gre/modules/PageThumbs.sys.mjs");
+      fn(PageThumbs, "captureTabPreviewThumbnail");
+    }],
     ["Links in split view", "split_links.uc.js", () => {
       const { nsContextMenu } = ChromeUtils.importESModule("chrome://browser/content/nsContextMenu.sys.mjs");
       yes(nsContextMenu.prototype.__diaSplitLinks, "the right-click menu isn't taken over");

@@ -159,6 +159,8 @@
     --dia-glance-width: min(1100px, 88%);
     --dia-glance-height: 90%;
     --dia-glance-dim: 0.35;
+    /* tab overview (Ctrl+Alt+O): the narrowest a picture gets; as many as fit go in a row */
+    --dia-overview-card: 210px;
     /* the loading line */
     --dia-loading-height: 2px;
     /* split view: height of each side's toolbar */

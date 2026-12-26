@@ -1,0 +1,275 @@
+/* ==================== Tab overview ====================
+   Ctrl+Alt+O: all your tabs as pictures over the page (JS/tabs_overview.uc.js).
+     #dia-overview
+       .dia-overview-search
+       .dia-overview-list
+         section                      a space: .dia-overview-heading, then its tabs
+           .dia-overview-grid         the cards next to each other
+           .dia-overview-group        a tab group: its name, then a grid of its own
+   Size of the pictures: --dia-overview-card in settings.css. */
+#dia-overview
+{
+    position: fixed;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: clip;
+    border-radius: 0 0 var(--dia-radius) var(--dia-radius); /* the page area's */
+    background-color: var(--dia-glass);
+    backdrop-filter: var(--dia-glass-filter);
+    color: var(--dia-glass-text);
+    font: menu;
+    animation: dia-overview-in var(--dur-micro) var(--ease-micro) backwards;
+
+    :root[inFullscreen] &
+    {
+        border-radius: 0;
+    }
+
+    &[closing]
+    {
+        animation: dia-overview-out var(--dur-micro) var(--ease-micro) both;
+        pointer-events: none;
+    }
+}
+
+/* ---------- The search box ---------- */
+.dia-overview-search
+{
+    appearance: none;
+    flex: none;
+    box-sizing: border-box;
+    width: min(360px, 100% - 40px);
+    height: 36px;
+    margin: 18px 0 14px !important;
+    padding: 0 14px !important;
+    border: 1px solid var(--dia-glass-edge) !important;
+    border-radius: var(--dia-radius) !important;
+    outline: none !important;
+    background-color: var(--dia-fill-rest) !important;
+    color: inherit !important;
+    font-size: var(--dia-text-title);
+    text-align: center;
+
+    &::placeholder
+    {
+        color: inherit;
+        opacity: 0.55;
+    }
+}
+
+.dia-overview-nothing
+{
+    font-size: var(--dia-text-title);
+    opacity: 0.6;
+
+    &:empty { display: none; }
+    &:not(:empty) { margin-top: 28px; }
+}
+
+/* "Tab closed, Undo" goes below the search box */
+:root[dia-overview-open] #dia-messages
+{
+    margin-top: 52px;
+}
+
+/* ---------- The list ---------- */
+.dia-overview-list
+{
+    position: relative; /* the script measures the cards from here */
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 max(20px, (100% - 1240px) / 2) 28px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    animation: dia-overview-list-in var(--dur-panel) var(--spring-snappy) backwards;
+
+    > section + section
+    {
+        margin-top: 22px;
+    }
+}
+
+.dia-overview-heading
+{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 6px 6px;
+    font-size: var(--dia-text-heading);
+    font-weight: 600;
+
+    &[hidden] { display: none; }
+
+    > .dia-space-colour
+    {
+        width: var(--dia-space-dot);
+        height: var(--dia-space-dot);
+        border-radius: 50%;
+        background-color: var(--space-color);
+    }
+
+    > .dia-overview-count
+    {
+        font-size: var(--dia-text-normal);
+        font-weight: 400;
+        opacity: 0.55;
+    }
+}
+
+.dia-overview-grid
+{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--dia-overview-card), 100%), 1fr));
+    gap: 8px;
+}
+
+/* A tab group: its name as in the tab bar (tabs/groups.css) */
+.dia-overview-group
+{
+    margin-top: 12px;
+}
+
+.dia-overview-chip
+{
+    --dia-chip-color: color-mix(in srgb, var(--dia-group-color, currentColor) 72%, currentColor);
+    display: inline-block;
+    box-sizing: border-box;
+    max-width: calc(100% - 12px);
+    margin: 0 6px 4px;
+    padding: 4px 10px;
+    border-radius: var(--dia-radius);
+    background-color: color-mix(in srgb, var(--dia-group-color, currentColor) var(--dia-group-tint), transparent);
+    color: var(--dia-chip-color);
+    font-size: var(--dia-text-normal);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- A card ---------- */
+.dia-overview-card
+{
+    position: relative;
+    min-width: 0;
+    padding: 6px;
+    border-radius: var(--dia-radius);
+    transition: background-color var(--dur-micro) var(--ease-micro);
+
+    &:hover { background-color: var(--dia-fill-hover); }
+    &[aria-selected] { background-color: var(--dia-fill-selected); }
+    &:active { background-color: var(--dia-fill-press); }
+}
+
+.dia-overview-picture
+{
+    aspect-ratio: 16 / 10;
+    border-radius: calc(var(--dia-radius) - 2px);
+    overflow: clip;
+    box-shadow: 0 0 0 1px var(--dia-line);
+    /* the site's icon shows while there's no picture */
+    background: var(--dia-tab-icon) center / 28px no-repeat var(--dia-fill-rest);
+    -moz-context-properties: fill;
+    fill: currentColor;
+
+    .dia-overview-card[current] > &
+    {
+        box-shadow: 0 0 0 2px var(--dia-accent); /* the tab you're on */
+    }
+
+    .dia-overview-card[asleep] > &
+    {
+        opacity: 0.6;
+    }
+
+    > canvas
+    {
+        display: block;
+        width: 100%;
+        height: 100%;
+        animation: dia-overview-in var(--dur-ui) var(--ease-micro);
+    }
+}
+
+.dia-overview-name
+{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 4px 0;
+}
+
+.dia-overview-icon
+{
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    -moz-context-properties: fill;
+    fill: currentColor;
+}
+
+.dia-overview-title
+{
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--dia-text-normal);
+    line-height: 1.5; /* less cuts off the tail of a "g" */
+
+    .dia-overview-card[current] &
+    {
+        font-weight: 600;
+    }
+}
+
+.dia-overview-close
+{
+    appearance: none;
+    position: absolute;
+    top: 11px;
+    right: 11px;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: calc(var(--dia-radius) - 3px);
+    background: url("../icons/x.svg") center / 14px no-repeat var(--dia-glass-color);
+    color: var(--dia-glass-text);
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
+    opacity: 0;
+    transition: opacity var(--dur-micro) var(--ease-micro), background-color var(--dur-micro) var(--ease-micro);
+
+    .dia-overview-card:hover > &
+    {
+        opacity: 1;
+    }
+
+    &:hover
+    {
+        background-color: color-mix(in srgb, var(--dia-glass-color), var(--dia-glass-text) 18%);
+    }
+}
+
+/* ---------- Animations ---------- */
+@keyframes dia-overview-in
+{
+    from { opacity: 0; }
+}
+
+@keyframes dia-overview-out
+{
+    to { opacity: 0; }
+}
+
+@keyframes dia-overview-list-in
+{
+    from { scale: 0.96; }
+}

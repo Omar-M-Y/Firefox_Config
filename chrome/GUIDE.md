@@ -72,7 +72,7 @@ chrome/
     toolbar/           frame, buttons, address bar
     command-bar/       the bar from + or Ctrl+T
     media/             the media player
-    page/              round the page: find bar, messages, sidebar, split view, Glance, loading line
+    page/              round the page: find bar, messages, sidebar, split view, Glance, tab overview, loading line
     panels/            menus, Archive, extensions, downloads, screenshots, tab preview, Ctrl+Tab
     windows/           Little Firefox, loading screen
     firefox-pages/     Settings, Add-ons, error pages, split view's tab chooser, reading mode, PDF viewer, the pop-out button on videos
@@ -115,6 +115,7 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `tabs_archive` | Archives old tabs; Ctrl+Alt+A | `panels/archive.css` |
 | `tabs_counter` | Keeps the tab counter in its place | `tabs/counter.css` |
 | `tabs_groups` | New tabs join the group you're in | `tabs/groups.css` |
+| `tabs_overview` | Ctrl+Alt+O: all your tabs as pictures, by space | `page/tab-overview.css` |
 | `tabs_pins` | Tabs spring when you pin, unpin or close a pinned one | `tabs/pinned.css` |
 | `tabs_sleep` | Puts unused tabs to sleep, but not ones with text you typed | `tabs/faded.css` |
 | `tabs_spaces` | Spaces: their tabs, pinned tabs and sites | `tabs/spaces.css` |

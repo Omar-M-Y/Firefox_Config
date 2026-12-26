@@ -4,7 +4,8 @@
 //                 at the left of the tab bar, one per space; the window shows only the
 //                 tabs of the space you're in. Each space (except Home) is a permanent
 //                 container, so it also keeps its own logins and cookies.
-//                 - Click a dot (or Ctrl+Alt+1-9, or scroll over the dots) to switch.
+//                 - Click a dot (or Ctrl+Alt+1-9) to switch, or scroll over the dots: up
+//                   goes right, down goes left, like scrolling over the address bar.
 //                 - + adds a space (a new container); right-click a dot to rename it,
 //                   change its colour or delete it.
 //                 - New tabs open in the space you're in; links open in their tab's
@@ -293,6 +294,10 @@
   window.diaSpaces = {
     get active() {
       return active;
+    },
+    /** Your spaces, in order: [{ id, name, color }, ...] */
+    get list() {
+      return spaces;
     },
     leaveATab,
     /** The id of the space a tab is in. */
@@ -585,13 +590,35 @@
     if (dot) switchTo(Number(dot.dataset.id), { user: true });
   });
 
-  // Scroll over the dots to move between spaces
-  let lastWheel = 0;
+  // Scroll over the dots to move between spaces, the same way round as scrolling over the
+  // address bar (toolbar_scroll_tabs.uc.js): up goes right to the next one, down goes left,
+  // and past the last one it starts again at the first.
+  const SCROLL_STEP = 60; // how far on a touchpad counts as a scroll (pixels)
+  const SCROLL_GAP_MS = 250; // between two spaces with a mouse wheel, so you can see each one
+  let scrolled = 0;
+  let swiped = false; // a touchpad swipe moves one space, however long it goes on
+  let lastSwitch = 0;
+  let scrollEnd = 0;
   bar.addEventListener("wheel", event => {
+    const delta = event.deltaY || event.deltaX;
+    if (!delta || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    if (performance.now() - lastWheel < 250) return;
-    lastWheel = performance.now();
-    const step = (event.deltaY || event.deltaX) > 0 ? 1 : -1;
+    clearTimeout(scrollEnd);
+    scrollEnd = setTimeout(() => {
+      scrolled = 0;
+      swiped = false;
+    }, 200);
+
+    if (event.deltaMode == WheelEvent.DOM_DELTA_PIXEL) {
+      if (swiped) return;
+      scrolled = scrolled * delta < 0 ? delta : scrolled + delta; // turned round: start again
+      if (Math.abs(scrolled) < SCROLL_STEP) return;
+      swiped = true;
+    } else if (performance.now() - lastSwitch < SCROLL_GAP_MS) {
+      return;
+    }
+    lastSwitch = performance.now();
+    const step = delta < 0 ? 1 : -1;
     const i = spaces.findIndex(s => s.id == active);
     switchTo(spaces[(i + step + spaces.length) % spaces.length].id, { user: true });
   });
