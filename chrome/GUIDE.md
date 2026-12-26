@@ -127,6 +127,7 @@ The first word is the area, so they sort together. Each starts with a descriptio
 | `toolbar_site_name` | Only the site's name in the address bar | `toolbar/address-bar-name.css` |
 | `toolbar_theme_blend` | The picture of your theme behind the tabs, tinted by the page; in Little Firefox too | `toolbar/theme-blend.css` |
 | `update_check` | Checks everything after a Firefox update | `windows/scripts-message.css` |
+| `video_pop_out` | Playing videos pop out when you leave their tab; this puts them back in a split too | `page/picture-in-picture.css` |
 | `window_loading_screen` | Lifts the loading screen | `windows/loading-screen.css` |
 | `window_mini` | Little Firefox | `windows/mini-window.css` |
 

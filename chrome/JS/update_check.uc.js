@@ -142,6 +142,12 @@
       fn(gBrowser, "addTabSplitView");
       yes(customElements.get("tab-split-view-wrapper")?.prototype.__diaKeepReplaced, "replaceTab() isn't taken over");
     }],
+    ["Videos that pop out by themselves", "video_pop_out.uc.js", () => {
+      const { PictureInPicture } = ChromeUtils.importESModule("moz-src:///toolkit/components/pictureinpicture/PictureInPicture.sys.mjs");
+      fn(PictureInPicture, "closeSinglePipWindow");
+      fn(gBrowser, "shouldActivateDocShell");
+      yes(PictureInPicture.weakAutoPipBrowserToParent, "Firefox keeps its list of players somewhere else now");
+    }],
     ["Glance", "page_glance.uc.js", () => {
       const { ClickHandlerParent } = ChromeUtils.importESModule("resource:///actors/ClickHandlerParent.sys.mjs");
       fn(ClickHandlerParent.prototype, "diaGlanceOriginalContentAreaClick");

@@ -44,6 +44,10 @@ user_pref("browser.tabs.hoverPreview.showThumbnails", true);
 // The same for the tabs in a folded group
 user_pref("browser.tabs.groups.hoverPreview.enabled", true);
 
+// A playing video goes on in the floating player when you go to another tab, and back into the
+// page when you return
+user_pref("media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled", true);
+
 // Picture-in-picture: rounded corners, controls tinted with the accent ("": plain)
 user_pref("dia.pip.rounded", true);
 user_pref("dia.pip.material", "tinted-haze");
