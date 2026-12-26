@@ -62,8 +62,6 @@ user_pref("dia.pdf.material", "tinted-haze");
 // user_pref("dia.groups.new-tabs-join", true);
 // Where the spaces' dots are: "left", "right" or "toolbar"
 // user_pref("dia.spaces.place", "left");
-// On a Mac, a full-screen video gets a Space of its own and Firefox stays where it is:
-// user_pref("dia.video.own-space", true);
 // The picture of the theme you turned on, behind the tabs and tinted by the page:
 // user_pref("dia.theme-blend", true);
 
@@ -103,10 +101,6 @@ user_pref("browser.startup.preXulSkeletonUI", false);
 
 // Windows blurs what's behind menus and panels. 0: solid menus
 user_pref("widget.windows.mica.popups", 1);
-
-// On a Mac, full-screen videos use a Space of their own, like full-screen windows do.
-// Windows ignores this.
-user_pref("full-screen-api.macos-native-full-screen", true);
 
 // No sliding from Firefox when the sidebar opens, because that resizes the page. It floats
 // over the page and has its own animation (styles/page/sidebar.css).
