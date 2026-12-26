@@ -2,7 +2,7 @@
 // @name           Tab chooser in a new split
 // @description    The empty side of a new split view shows your open tabs as pictures, two in
 //                 a row, like the card when you rest the mouse on a tab. Click one to put it
-//                 there; the arrow keys move between them. The search box above works too.
+//                 there; the arrow keys move between them. The cursor starts in the search box above.
 //                 The page is Firefox's own (about:opentabs). It still decides which tabs
 //                 to offer and does the switching; only its list is replaced.
 //                 Its look: styles/firefox-pages/split-chooser.css
@@ -147,5 +147,14 @@
       }
     };
     update();
+
+    // The cursor in the search box, unless you've gone somewhere else meanwhile
+    const browser = pageWindow.browsingContext.embedderElement;
+    await customElements.whenDefined("moz-input-search"); // Firefox builds it a little later
+    const search = page.renderRoot.querySelector("moz-input-search");
+    await search?.updateComplete;
+    if (!search || browser != gBrowser.selectedBrowser || window.document.documentElement.hasAttribute("commandbar-open")) return;
+    browser.focus();
+    search.focus();
   }
 })();

@@ -2,8 +2,9 @@
 // @name           Split view shortcuts
 // @description    Arc-style keyboard shortcuts for Firefox's own split view (Cmd on a Mac):
 //                   Ctrl+Alt+=    split: the current tab and a new one side by side. The
-//                                 new side lists your open tabs to pick from, or type
-//                                 an address in the toolbar.
+//                                 new side lists your open tabs to pick from, with the
+//                                 cursor in its search box. For an address instead, click
+//                                 its toolbar or press Ctrl+L.
 //                   Ctrl+Alt+-    unsplit: back to two separate tabs
 //                   Ctrl+Shift+\  swap the two sides
 //                   Ctrl+Alt+Left / Right  move between the two sides
@@ -39,9 +40,8 @@
       return;
     }
     // Firefox's own "new split view" command: opens a tab listing your open tabs
-    // beside the current one.
+    // beside the current one (split_chooser.uc.js).
     BrowserCommands.addTabSplitView();
-    if (gBrowser.selectedTab !== tab) setTimeout(() => window.openLocation?.(), 0);
   }
 
   function unsplit() {

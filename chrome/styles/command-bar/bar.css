@@ -5,10 +5,11 @@
    it. Width, place and the gap: --commandbar-... in settings.css. */
 
 /* Firefox keeps the toolbar below the page. The bar lives in the toolbar, so the toolbar comes
-   forward while the bar is there. */
-:root:has(#urlbar[commandbar]) #navigator-toolbox
+   forward while the bar is there. (The open address bar reaches a little over the page too.) */
+:root:has(#urlbar:is([commandbar], [popover-open])) #navigator-toolbox
 {
     z-index: 10 !important;
+    overflow-clip-margin: 20px !important; /* Firefox cuts off what's outside the toolbar */
 }
 
 /* The bar leaves an empty space in the toolbar: keep its height, so nothing moves */
@@ -98,16 +99,18 @@
 }
 
 /* ---------- Two pieces ----------
+   The command bar, and the address bar in the toolbar while its list is open.
    Firefox draws the bar and its list as one box: each half runs on under the other and is cut
    off where they meet. Here each is a whole box, with all its corners and its own shadow. */
-#urlbar[commandbar]
+#urlbar:is([commandbar], [popover-open])
 {
     --bar-reach: var(--urlbar-background-overhang-open); /* how far a box goes past what's in it */
+    --bar-reach-block: var(--bar-reach); /* the same, above and below the row you type in */
 
     /* the same size with and without a list */
     > .urlbar-background
     {
-        inset: calc(-1 * var(--bar-reach)) calc(-1 * var(--bar-reach) - var(--dia-bar-grow) / 2) !important;
+        inset: calc(-1 * var(--bar-reach-block)) calc(-1 * var(--bar-reach) - var(--dia-bar-grow) / 2) !important;
         border: 1px solid var(--dia-glass-edge) !important;
         border-radius: var(--dia-radius) !important;
         outline: none !important;
@@ -124,8 +127,9 @@
 
     > .urlbarView
     {
-        --above-rows: calc(var(--bar-reach) - 3px); /* (a row has 3px of its own) */
-        --card-top: calc(var(--bar-reach) + var(--commandbar-gap) + var(--above-rows));
+        /* (a row has 3px of its own; narrow windows have no reach, and rows further in) */
+        --above-rows: max(var(--bar-reach) - 3px, 8px - var(--bar-reach));
+        --card-top: calc(var(--bar-reach-block) + var(--commandbar-gap) + var(--above-rows));
         margin-block-start: var(--card-top) !important;
         padding-block-start: 0 !important; /* as much space above the first row as beside it */
         max-height: calc(100% - var(--card-top) - var(--bar-reach) - 12px) !important; /* 12px free below it */
@@ -186,24 +190,8 @@
     }
 }
 
-/* The glass behind the list. Where it ends up is Firefox's own shape: it hides the part that
-   overlaps the typing row, and leaves room for the shadow. */
+/* The glass behind the list. Its shadow doesn't show above it, in the gap. */
 #urlbar > .urlbarView > .urlbarView-background
-{
-    clip-path: inset(var(--urlbar-joint-background-overlap)
-                     calc(-1 * var(--urlbar-joint-background-shadow-margin))
-                     calc(-1 * var(--urlbar-joint-background-shadow-margin))) !important;
-
-    @starting-style
-    {
-        clip-path: inset(var(--urlbar-joint-background-overlap)
-                         calc(-1 * var(--urlbar-joint-background-shadow-margin))
-                         100%) !important;
-    }
-}
-
-/* The command bar's card is a whole box. Its shadow doesn't show above it, in the gap. */
-#urlbar[commandbar] > .urlbarView > .urlbarView-background
 {
     clip-path: inset(0 -60px -60px) !important;
 
@@ -214,6 +202,7 @@
 }
 
 /* The rows start a moment after the glass, so none show below its edge */
+#urlbar > .urlbarView > .urlbarView-results { transition-delay: calc(20ms * var(--dia-motion)); }
 #urlbar[commandbar-glide="in"] > .urlbarView > .urlbarView-results { transition-delay: calc(60ms * var(--dia-motion)) !important; }
 
 /* With tiles, they and the list below them start a moment after the glass, so nothing shows

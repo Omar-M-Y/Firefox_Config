@@ -136,7 +136,8 @@
     --commandbar-width: min(720px, 80vw);
     /* distance from the top of the window */
     --commandbar-top: 18vh;
-    /* space between the bar and the card with the tiles and results (0px: they touch) */
+    /* space between the bar and the card with the tiles and results (0px: they touch).
+       The address bar's list has the same */
     --commandbar-gap: 8px;
     /* how long it takes to glide out of the toolbar, and back */
     --commandbar-glide: calc(320ms * var(--dia-motion));

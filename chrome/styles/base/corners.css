@@ -47,6 +47,7 @@
     {
         .urlbar-input-container,
         .urlbar-background,
+        .urlbarView-background,
         .urlbarView-row,
         .urlbarView-row-inner,
         .urlbarView-action-btn,
@@ -56,11 +57,6 @@
         #identity-icon-box
         {
             border-radius: var(--dia-radius) !important;
-        }
-
-        .urlbarView-background
-        {
-            border-radius: 0 0 var(--dia-radius) var(--dia-radius) !important;
         }
     }
 
