@@ -102,6 +102,10 @@ user_pref("browser.startup.preXulSkeletonUI", false);
 // Windows blurs what's behind menus and panels. 0: solid menus
 user_pref("widget.windows.mica.popups", 1);
 
+// On a Mac, a video fades to full screen, as it does on Windows. true: macOS slides the whole
+// window to a Space of its own instead, without the fade. Windows ignores this.
+user_pref("full-screen-api.macos-native-full-screen", false);
+
 // No sliding from Firefox when the sidebar opens, because that resizes the page. It floats
 // over the page and has its own animation (styles/page/sidebar.css).
 user_pref("sidebar.animation.enabled", false);
