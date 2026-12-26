@@ -10,7 +10,8 @@
     padding: 10px 8px 8px;
     border-bottom: 1px solid var(--dia-line);
 
-    #urlbar[commandbar][dia-empty][dia-tiles]:not([searchmode]) &
+    #urlbar[commandbar][dia-empty][dia-tiles]:not([searchmode]) &,
+    #urlbar[commandbar-list="tiles"] & /* fading out: the bar isn't empty any more by then */
     {
         display: grid;
     }

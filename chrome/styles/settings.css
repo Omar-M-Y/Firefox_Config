@@ -136,6 +136,10 @@
     --commandbar-width: min(720px, 80vw);
     /* distance from the top of the window */
     --commandbar-top: 18vh;
+    /* space between the bar and the card with the tiles and results (0px: they touch) */
+    --commandbar-gap: 8px;
+    /* how long it takes to glide out of the toolbar, and back */
+    --commandbar-glide: calc(320ms * var(--dia-motion));
     /* the square behind each site's icon */
     --dia-tile-size: 46px;
     /* how visible the page stays behind it, and behind the open address bar (1: no dimming) */
@@ -193,6 +197,8 @@
     --ease-micro: cubic-bezier(0.2, 0, 0, 1);
     /* where you type and read (command bar, address bar, menus): slows into place, no bounce */
     --spring-settle: cubic-bezier(0.22, 1, 0.36, 1);
+    /* the command bar gliding out of the toolbar and back: sets off gently, slows into place */
+    --dia-glide-ease: cubic-bezier(0.35, 0.1, 0.1, 1);
     /* split view, Ctrl+Tab and other small things: a hair past and back */
     --spring-snappy: linear(0, 0.0258, 0.0904, 0.1783, 0.2777, 0.3801, 0.4796, 0.5724, 0.656, 0.7294,
         0.7923, 0.8451, 0.8884, 0.9232, 0.9505, 0.9715, 0.9871, 0.9983, 1.006, 1.0109,

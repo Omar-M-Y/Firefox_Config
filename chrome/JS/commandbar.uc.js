@@ -9,7 +9,7 @@
 // ==/UserScript==
 
 (function () {
-  const { whenReady, cssTime } = ChromeUtils.importESModule(
+  const { whenReady, cssTime, cssValue } = ChromeUtils.importESModule(
     "chrome://userscripts/content/lib/helpers.sys.mjs"
   ).helpersFor(window);
 
@@ -46,15 +46,74 @@
 
     const urlbarElement = () => urlbar.textbox || document.getElementById("urlbar");
 
-    // Closing animation: the bar stays floating with [commandbar-closing] for the
-    // length of --dur-micro (styles/settings.css), then goes back in the toolbar.
+    // ---------- Gliding out of the toolbar and back ----------
+    // The bar is in the middle of the page from the first moment. Only what you see of it, its
+    // glass and its row, starts at the toolbar and moves over (the --dia-bar-... in
+    // styles/command-bar/bar.css). So its card never moves or changes size.
+    // [commandbar-glide] is "in" or "out" meanwhile. When the toolbar's address bar isn't
+    // there to come from (split view, full screen) it fades instead: [commandbar-fade].
+    let moving = []; // the animations going on
+    const glass = () => urlbarElement().querySelector(":scope > .urlbar-background");
+    const row = () => urlbarElement().querySelector(":scope > .urlbar-input-container");
+
+    function stopMoving() {
+      for (const animation of moving) animation.cancel();
+      moving = [];
+      urlbarElement().removeAttribute("commandbar-glide");
+    }
+
+    // The address bar's place in the toolbar, or null when it can't be seen
+    function toolbarPlace() {
+      const container = document.getElementById("urlbar-container");
+      const style = container && getComputedStyle(container);
+      if (!container || style.visibility != "visible") return null;
+      const box = container.getBoundingClientRect();
+      const space = side => parseFloat(style["padding" + side]) + parseFloat(style[`border${side}Width`]);
+      const left = box.left + space("Left");
+      const top = box.top + space("Top");
+      const width = box.right - space("Right") - left;
+      return width > 100 && box.height > 0 && box.bottom > 0 ? { left, top, width } : null;
+    }
+
+    // `opacity`: of the glass, on the way. (The address bar in the toolbar has none.)
+    function glide(way, from, to, opacity) {
+      const place = urlbarElement().getBoundingClientRect();
+      const at = ({ left, top, width }) => ({
+        "--dia-bar-x": `${left + width / 2 - place.left - place.width / 2}px`,
+        "--dia-bar-y": `${top - place.top}px`,
+        "--dia-bar-grow": `${width - place.width}px`,
+      });
+      const timing = {
+        duration: cssTime("--commandbar-glide"),
+        easing: cssValue("--dia-glide-ease").trim() || "ease-out",
+        fill: "both",
+      };
+      urlbarElement().setAttribute("commandbar-glide", way);
+      moving = [glass(), row()].map(part => part.animate([at(from), at(to)], timing));
+      moving.push(glass().animate(opacity, { duration: timing.duration, fill: "both" }));
+      return moving[0].finished;
+    }
+
+    // Closing: the bar stays floating with [commandbar-closing] until it's back at the
+    // toolbar (or has faded), then it's part of the toolbar again.
     let closingTimer = null;
     function finishClosing() {
       clearTimeout(closingTimer);
       closingTimer = null;
       const el = urlbarElement();
-      el?.removeAttribute("commandbar-closing");
-      el?.removeAttribute("commandbar");
+      if (!el) return;
+      const landing = el.getAttribute("commandbar-glide") == "out";
+      stopMoving();
+      for (const name of ["commandbar-closing", "commandbar-list", "commandbar-fade", "commandbar-had-name", "commandbar"]) {
+        el.removeAttribute(name);
+      }
+      if (!landing) return;
+      // It already looks as it does in the toolbar: no fading or sliding there once more
+      for (const part of [glass(), el.querySelector(".dia-site"), urlbar.inputField]) {
+        for (const animation of part?.getAnimations() ?? []) {
+          if (animation instanceof CSSTransition) animation.finish();
+        }
+      }
     }
 
     // The tab you were on when the bar opened, to tell "clicked away" from "picked
@@ -62,12 +121,25 @@
     let tabAtOpen = null;
 
     function show() {
-      finishClosing(); // in case it's reopened mid-close
+      // Where it is now: in the toolbar, or on its way back there when reopened mid-close
+      const place = toolbarPlace();
+      const from = place && row().getBoundingClientRect();
+      const wasGlass = closingTimer ? Number(getComputedStyle(glass()).opacity) : 0;
+      const name = urlbarElement().querySelector(".dia-site");
+      const hadName = !!name && Number(getComputedStyle(name).opacity) > 0.5;
+      finishClosing();
       isOpen = true;
       picked = false;
       tabAtOpen = gBrowser.selectedTab;
-      urlbarElement().setAttribute("commandbar", "true");
+      const el = urlbarElement();
+      el.setAttribute("commandbar", "true");
       document.documentElement.setAttribute("commandbar-open", "true");
+      if (!cssTime("--commandbar-glide") || !from) {
+        el.setAttribute("commandbar-fade", "true");
+        return;
+      }
+      el.toggleAttribute("commandbar-had-name", hadName);
+      glide("in", from, el.getBoundingClientRect(), { opacity: [wasGlass, 1, 1], offset: [0, 0.4, 1] }).then(stopMoving, () => {});
     }
 
     function open() {
@@ -86,13 +158,22 @@
       isOpen = false;
       forNewTab = false;
       document.documentElement.removeAttribute("commandbar-open"); // page un-dims now
-      const time = cssTime("--dur-micro");
-      if (time > 0) {
-        urlbarElement()?.setAttribute("commandbar-closing", "true");
-        closingTimer = setTimeout(finishClosing, time);
-      } else {
+      const el = urlbarElement();
+      const place = toolbarPlace();
+      const glides = place && !el.hasAttribute("commandbar-fade");
+      const time = cssTime(glides ? "--commandbar-glide" : "--dur-micro");
+      if (!(time > 0)) {
         finishClosing();
+        return;
       }
+      if (glides) {
+        const from = row().getBoundingClientRect(); // (it may still be on its way in)
+        const wasGlass = Number(getComputedStyle(glass()).opacity);
+        stopMoving();
+        glide("out", from, place, { opacity: [wasGlass, wasGlass, 0, 0], offset: [0, 0.35, 0.9, 1] });
+      }
+      el.setAttribute("commandbar-closing", "true");
+      closingTimer = setTimeout(finishClosing, time);
     }
 
     // Switching tabs takes Firefox a moment, and then it moves the focus to the page. A bar
@@ -157,6 +238,13 @@
 
     // Close without opening anything and put the page's address back
     function dismiss() {
+      // Its card fades out by itself (Firefox takes it away at once)
+      const card = urlbarElement().querySelector(":scope > .urlbarView");
+      if (isOpen && urlbar.view?.isOpen && card) {
+        card.style.setProperty("--dia-card-height", `${card.offsetHeight}px`);
+        const tiles = document.getElementById("dia-cb-tiles");
+        urlbarElement().setAttribute("commandbar-list", tiles?.offsetHeight ? "tiles" : "true");
+      }
       try { urlbar.view?.close?.(); } catch (e) {}
       try { urlbar.handleRevert(); } catch (e) {}
       close();
